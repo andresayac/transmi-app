@@ -1,12 +1,12 @@
+import { plainText } from './text';
+
 /**
  * Do two route destinations name the same direction? Feeds abbreviate and vary
  * ("P. Norte" vs "Portal Norte", "P.USME" vs "Portal Usme"), so compare loosely:
  * accents, case and punctuation ignored, and either name may contain the other.
  */
 export function sameDirection(a: string, b: string): boolean {
-    const norm = (s: string) => s
-        .normalize('NFD').replace(/[̀-ͯ]/g, '')
-        .toLowerCase()
+    const norm = (s: string) => plainText(s)
         // "P. Norte" / "P.USME" / "P Norte" → "portal …", but leave "Portal" itself alone
         .replace(/^p(\.\s*|\s+)(?=[a-z])/, 'portal ')
         .replace(/[^a-z0-9 ]/g, ' ')

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { GeoJSONSource, Map as MapboxMap, MapMouseEvent } from 'mapbox-gl';
+import { api } from '@/lib/api';
 import { loadMapbox, mapFont, removeLayers } from '@/lib/mapbox';
 import type { ServiceLayerKind, ServiceLayers } from './types';
 import { pointPopupContent } from './mapDom';
@@ -17,10 +18,7 @@ const cache = new Map<ServiceLayerKind, Promise<PointsGeoJSON>>();
 function fetchPoints(kind: ServiceLayerKind): Promise<PointsGeoJSON> {
     let p = cache.get(kind);
     if (!p) {
-        p = fetch(`/api/puntos?tipo=${kind}`).then(async (res) => {
-            if (!res.ok) throw new Error(String(res.status));
-            return (await res.json()) as PointsGeoJSON;
-        });
+        p = api<PointsGeoJSON>(`/api/puntos?tipo=${kind}`);
         p.catch(() => cache.delete(kind));
         cache.set(kind, p);
     }

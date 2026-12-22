@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { LocateFixed, Loader2, MapPin, Search, TrainFront, X } from 'lucide-react';
+import { usePlaceSearch } from '@/components/plan/usePlaceSearch';
+import { placeAt } from '@/services/transmilenio';
 import type { PlanPlace } from '@/types/transit';
 import { cn } from '@/lib/utils';
 
@@ -16,53 +18,26 @@ interface PlacePickerProps {
 /** Inline place search: current location, stations and OpenStreetMap places in Bogotá. */
 export default function PlacePicker({ onPick, onCancel, placeholder = 'Busca una dirección o lugar', autoFocus = true, allowGps = true }: PlacePickerProps) {
     const [q, setQ] = useState('');
-    const [results, setResults] = useState<PlanPlace[]>([]);
-    const [loading, setLoading] = useState(false);
+    const { places, loading, error: searchError } = usePlaceSearch(q);
     const [locating, setLocating] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const ctrl = useRef<AbortController | null>(null);
-
-    useEffect(() => {
-        if (timer.current) clearTimeout(timer.current);
-        if (q.trim().length < 2) {
-            ctrl.current?.abort();
-            return;
-        }
-        timer.current = setTimeout(async () => {
-            ctrl.current?.abort();
-            const c = new AbortController();
-            ctrl.current = c;
-            setLoading(true);
-            try {
-                const res = await fetch(`/api/geocode?q=${encodeURIComponent(q.trim())}`, { signal: c.signal });
-                const data = await res.json();
-                setResults(data.places || []);
-                setError(res.ok ? null : data.error);
-            } catch (err) {
-                if ((err as Error).name !== 'AbortError') setError('No pudimos buscar lugares. Revisa tu conexión.');
-            }
-            setLoading(false);
-        }, 250);
-        return () => { if (timer.current) clearTimeout(timer.current); };
-    }, [q]);
+    const [gpsError, setGpsError] = useState<string | null>(null);
+    const error = searchError ?? gpsError;
 
     const useGps = () => {
-        if (!navigator.geolocation) { setError('Tu navegador no permite ubicación'); return; }
+        if (!navigator.geolocation) { setGpsError('Tu navegador no permite ubicación'); return; }
         setLocating(true);
+        setGpsError(null);
         navigator.geolocation.getCurrentPosition(async (pos) => {
             const { latitude: lat, longitude: lng } = pos.coords;
             try {
-                const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
-                if (!res.ok) throw new Error(String(res.status));
-                onPick({ ...(await res.json()), lat, lng });
+                onPick({ ...(await placeAt(lat, lng)), lat, lng });
             } catch {
                 onPick({ name: 'Mi ubicación', lat, lng, kind: 'map' });
             }
             setLocating(false);
         }, () => {
             setLocating(false);
-            setError('Activa el permiso de ubicación para usar tu posición actual');
+            setGpsError('Activa el permiso de ubicación para usar tu posición actual');
         }, { enableHighAccuracy: true, timeout: 12000 });
     };
 
@@ -95,7 +70,7 @@ export default function PlacePicker({ onPick, onCancel, placeholder = 'Busca una
                         <span className="text-15 font-medium">{locating ? 'Buscando tu ubicación…' : 'Usar mi ubicación actual'}</span>
                     </button>
                 )}
-                {results.map((p, i) => {
+                {places.map((p, i) => {
                     const Icon = p.kind === 'station' ? TrainFront : MapPin;
                     return (
                         <button key={`${p.lat},${p.lng},${i}`} onClick={() => onPick(p)} className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-accent active:bg-accent">

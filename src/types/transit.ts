@@ -169,6 +169,15 @@ export interface ServicePoint {
 
 // ─── Weather ─────────────────────────────────────────────
 
+/** A TuLlave card */
+export interface CardBalance {
+    /** Pesos */
+    value: number;
+    kind: string;
+    /** As TransMilenio writes it ("2026-07-01 12:00:00 UTC"), or empty */
+    lastTransaction: string;
+}
+
 export interface WeatherNow {
     temperature: number;
     code: number;

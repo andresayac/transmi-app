@@ -7,7 +7,7 @@ import BottomSheet from '@/components/ui/BottomSheet';
 import PinStopButton from '@/components/transit/PinStopButton';
 import ArrivalBoard from '@/components/transit/ArrivalBoard';
 import RouteBadge from '@/components/transit/RouteBadge';
-import { transmilenioApi } from '@/services/transmilenio';
+import { getStopRoutes } from '@/services/transmilenio';
 import { formatClock, isActiveNow } from '@/lib/schedule';
 import type { StationMapEntry } from '@/types/station';
 import type { RouteSearchResult } from '@/types/route';
@@ -29,10 +29,10 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
 
     useEffect(() => {
         let cancelled = false;
-        transmilenioApi.getRutasByEstacion(station.id)
+        getStopRoutes(station.id)
             .then((data) => {
                 if (cancelled) return;
-                setRutas(data.filter((r, i, arr) => arr.findIndex((x) => x.id === r.id) === i));
+                setRutas(data);
                 setStatus('ready');
             })
             .catch(() => {

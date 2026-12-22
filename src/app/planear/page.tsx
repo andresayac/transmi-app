@@ -6,6 +6,8 @@ import { ArrowDownUp, ArrowLeft, Briefcase, Clock3, House, MapPin, RefreshCw, X 
 import type { PlanPlace, PlanResponse } from '@/types/transit';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { useAppStore, useHydrated } from '@/stores/app';
+import { api, whyFailed } from '@/lib/api';
+import { placeAt } from '@/services/transmilenio';
 import { bogotaNow } from '@/lib/schedule';
 import SystemStripe from '@/components/brand/SystemStripe';
 import PlaceSuggestions from '@/components/plan/PlaceSuggestions';
@@ -105,9 +107,8 @@ function Planner() {
         if (!gpsKey) return;
         const ctrl = new AbortController();
         const [lat, lng] = gpsKey.split(',');
-        fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`, { signal: ctrl.signal })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((p: PlanPlace | null) => p?.name && setGpsName({ key: gpsKey, name: [p.name, p.detail].filter(Boolean).join(', ') }))
+        placeAt(lat, lng, ctrl.signal)
+            .then((p) => p.name && setGpsName({ key: gpsKey, name: [p.name, p.detail].filter(Boolean).join(', ') }))
             .catch(() => { /* the coordinates are enough */ });
         return () => ctrl.abort();
     }, [gpsKey]);
@@ -143,17 +144,10 @@ function Planner() {
             params.set('date', dep.date);
             params.set('time', `${dep.time}:00`);
         }
-        fetch(`/api/plan?${params.toString()}`, { signal: ctrl.signal })
-            .then(async (r) => {
-                const json = await r.json().catch(() => null);
-                if (!r.ok || !json) throw new Error(json?.error || 'No pudimos planear el viaje. Intenta de nuevo en un momento.');
-                setResults({ key: searchKey, data: json as PlanResponse, at: Date.now() });
-            })
-            .catch((err) => {
-                if ((err as Error).name === 'AbortError') return;
-                // fetch only fails by itself (TypeError) when TransMi can't be reached
-                setResults({ key: searchKey, error: err instanceof TypeError ? 'No pudimos planear el viaje. Revisa tu conexión e intenta de nuevo.' : (err as Error).message });
-            });
+        api<PlanResponse>(`/api/plan?${params}`, { signal: ctrl.signal, timeoutMs: 40000 }).then(
+            (data) => setResults({ key: searchKey, data, at: Date.now() }),
+            (err) => { if (!ctrl.signal.aborted) setResults({ key: searchKey, error: whyFailed(err, 'planear el viaje') }); },
+        );
 
         // Keep the URL shareable and back/forward friendly
         const extra: Record<string, string> = dep.mode === 'at' ? { date: dep.date, time: dep.time } : {};

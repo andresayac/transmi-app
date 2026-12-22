@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useAppStore, type ActiveTrip } from '@/stores/app';
+import { api, ApiError } from '@/lib/api';
 import { buildAlertTrip, type AlertUpdate } from '@/lib/tripAlerts';
 import { pushSubscription, pushSupport } from '@/lib/pwa';
 
@@ -28,14 +29,8 @@ interface Progress {
 
 /** null when the network failed; "unknown" when the server no longer has the trip. */
 function sendUpdate(id: string, update: AlertUpdate): Promise<{ fired?: string[] } | 'unknown' | null> {
-    return fetch(`/api/avisos/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(update),
-        keepalive: true,
-    })
-        .then((r) => (r.status === 404 ? 'unknown' as const : r.ok ? r.json() : null))
-        .catch(() => null);
+    return api<{ fired?: string[] }>(`/api/avisos/${id}`, { method: 'PUT', body: update, keepalive: true })
+        .catch((err) => (err instanceof ApiError && err.status === 404 ? 'unknown' : null));
 }
 
 /**
@@ -75,13 +70,9 @@ export function useLockAlerts(trip: ActiveTrip, active: boolean, progress: Progr
         (async () => {
             const subscription = await pushSubscription();
             const { leg, bus, alarmStops } = latest.current;
-            const res = await fetch('/api/avisos', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ subscription, trip: buildAlertTrip(trip), leg, bus, alarmStops }),
+            const created = await api<{ id: string; key: string }>('/api/avisos', {
+                body: { subscription, trip: buildAlertTrip(trip), leg, bus, alarmStops },
             });
-            if (!res.ok) throw new Error(`avisos ${res.status}`);
-            const created = (await res.json()) as { id: string; key: string };
             if (!cancelled) setTripAlerts(created);
         })().catch(() => {
             if (!cancelled) setFailed(true);

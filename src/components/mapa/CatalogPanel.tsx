@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Library, Loader2, RefreshCw, Search, X } from 'lucide-react';
-import { transmilenioApi } from '@/services/transmilenio';
+import { keptRouteCatalog, loadRouteCatalog } from '@/services/routeCatalog';
 import type { RouteCatalog, CatalogProgress } from '@/types/catalog';
 import { ROUTE_COLORS } from '@/utils/constants';
 import RouteBadge from '@/components/transit/RouteBadge';
@@ -17,7 +17,7 @@ interface CatalogPanelProps {
 
 /** Full system catalog: load every troncal route once, filter, pick several to compare on the map. */
 export default function CatalogPanel({ onSelectRoutes, onClose }: CatalogPanelProps) {
-    const [catalog, setCatalog] = useState<RouteCatalog | null>(() => (typeof window === 'undefined' ? null : transmilenioApi.getRouteCatalog()));
+    const [catalog, setCatalog] = useState<RouteCatalog | null>(keptRouteCatalog);
     const [loading, setLoading] = useState(false);
     const [failed, setFailed] = useState(false);
     const [progress, setProgress] = useState<CatalogProgress | null>(null);
@@ -31,12 +31,12 @@ export default function CatalogPanel({ onSelectRoutes, onClose }: CatalogPanelPr
         return () => window.removeEventListener('keydown', onKey);
     }, [onClose]);
 
-    const loadCatalog = async (force = false) => {
+    const loadCatalog = async () => {
         setLoading(true);
         setFailed(false);
         setProgress(null);
         try {
-            setCatalog(await transmilenioApi.getAllRouteCatalog((p) => setProgress(p), force));
+            setCatalog(await loadRouteCatalog(setProgress));
         } catch {
             setFailed(true);
         }
@@ -102,7 +102,7 @@ export default function CatalogPanel({ onSelectRoutes, onClose }: CatalogPanelPr
                         </div>
                         <div className="flex items-center gap-1">
                             {catalog && !loading && (
-                                <button onClick={() => loadCatalog(true)} className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-accent" aria-label="Actualizar catálogo">
+                                <button onClick={loadCatalog} className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-accent" aria-label="Actualizar catálogo">
                                     <RefreshCw className="w-4 h-4" />
                                 </button>
                             )}

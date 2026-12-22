@@ -8,7 +8,3 @@ export interface StationMapEntry {
     sistema: string;
 }
 
-export interface StationCache {
-    stations: StationMapEntry[];
-    timestamp: number;
-}

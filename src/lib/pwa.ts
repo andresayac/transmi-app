@@ -1,5 +1,7 @@
 'use client';
 
+import { api } from './api';
+
 export function isStandalone(): boolean {
     return window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
@@ -54,9 +56,7 @@ const SW_READY_MS = 8000;
  * unless the server's key changed. Needs notification permission already granted.
  */
 export async function pushSubscription(): Promise<PushSubscriptionJSON> {
-    const res = await fetch('/api/avisos', { cache: 'no-store' });
-    if (!res.ok) throw new Error(`avisos ${res.status}`);
-    const key = base64UrlBytes(((await res.json()) as { publicKey: string }).publicKey);
+    const key = base64UrlBytes((await api<{ publicKey: string }>('/api/avisos', { cache: 'no-store' })).publicKey);
 
     // The service worker only runs in production builds (see AppUpdates)
     const reg = await Promise.race([

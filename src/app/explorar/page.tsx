@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Map as MapIcon, Navigation, Search, X } from 'lucide-react';
 import AppHeader from '@/components/layout/AppHeader';
-import { transmilenioApi } from '@/services/transmilenio';
+import { getStopRoutes, getTroncales, getTroncalStations, getZoneRoutes, getZones, searchStops } from '@/services/transmilenio';
 import { useToast } from '@/components/ui/Toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import ArrivalBoard from '@/components/transit/ArrivalBoard';
@@ -89,8 +89,6 @@ function ListSkeleton() {
     );
 }
 
-const fetchTroncales = () => transmilenioApi.getTroncales();
-const fetchZonas = () => transmilenioApi.getZonas();
 
 /** A list loaded the first time its tab is open. After a failure it can be asked for again. */
 function useTabList<T>(open: boolean, fetchList: () => Promise<T[]>) {
@@ -140,8 +138,8 @@ function ExplorarContent() {
     const [tab, setTab] = useState<Tab>(TABS.some((t) => t.key === initialTab) ? initialTab : 'rutas');
     const [drill, setDrill] = useState<Drill>({ type: 'list' });
 
-    const troncales = useTabList<Troncal>(tab === 'troncales', fetchTroncales);
-    const zonas = useTabList<ZonaOperacional>(tab === 'zonas', fetchZonas);
+    const troncales = useTabList<Troncal>(tab === 'troncales', getTroncales);
+    const zonas = useTabList<ZonaOperacional>(tab === 'zonas', getZones);
     const [estaciones, setEstaciones] = useState<Estacion[]>([]);
     const [paradas, setParadas] = useState<Parada[]>([]);
     const [rutas, setRutas] = useState<RouteSearchResult[]>([]);
@@ -180,39 +178,38 @@ function ExplorarContent() {
         return c;
     }, [results]);
 
-    const load = useCallback(async <T,>(fn: () => Promise<T>, onOk: (v: T) => void, errorMsg: string) => {
+    const latestLoad = useRef(0);
+    const load = useCallback(async <T,>(answer: Promise<T>, onOk: (v: T) => void, errorMsg: string) => {
+        const mine = ++latestLoad.current;
+        // Only the last thing asked for counts: a slow answer about another station is dropped
+        const current = () => mine === latestLoad.current;
         setLoading(true);
-        try { onOk(await fn()); } catch { toast.show(errorMsg, 'error'); }
-        setLoading(false);
+        await answer.then((v) => { if (current()) onOk(v); }, () => { if (current()) toast.show(errorMsg, 'error'); });
+        if (current()) setLoading(false);
     }, [toast]);
-
 
     const openTroncal = (troncal: Troncal) => {
         setDrill({ type: 'estaciones', troncal });
         setEstaciones([]);
-        load(() => transmilenioApi.getEstacionesByTroncal(troncal.id), setEstaciones, 'No se pudieron cargar las estaciones');
+        load(getTroncalStations(troncal.id), setEstaciones, 'No se pudieron cargar las estaciones');
     };
 
     const openStop = (stop: Drill & { type: 'estacion' }) => {
         setDrill(stop);
         setRutas([]);
-        load(
-            () => transmilenioApi.getRutasByEstacion(stop.stop.id),
-            (data) => setRutas(data.filter((r, i, arr) => arr.findIndex((x) => x.id === r.id) === i)),
-            'No se pudieron cargar las rutas',
-        );
+        load(getStopRoutes(stop.stop.id), setRutas, 'No se pudieron cargar las rutas');
         window.scrollTo({ top: 0 });
     };
 
     const openZona = (zona: ZonaOperacional) => {
         setDrill({ type: 'zona', zona });
         setRutas([]);
-        load(() => transmilenioApi.getRutasByZona(zona.id), setRutas, 'No se pudieron cargar las rutas');
+        load(getZoneRoutes(zona.id), setRutas, 'No se pudieron cargar las rutas');
     };
 
     const searchParadas = useCallback((term: string) => {
         if (term.trim().length < 2) { setParadas([]); return; }
-        load(() => transmilenioApi.searchParadas(term), setParadas, 'No se pudieron buscar paradas');
+        load(searchStops(term), setParadas, 'No se pudieron buscar paradas');
     }, [load]);
 
     const goBack = () => {

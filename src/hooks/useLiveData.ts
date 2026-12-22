@@ -1,18 +1,19 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '@/lib/api';
 import { saverInterval, useDataSaver } from '@/lib/dataSaver';
 import { maxLiveAge } from '@/lib/liveReading';
 
 interface LiveState<T> {
     data: T | null;
-    error: string | null;
+    /** The last request failed (what came before may still be in `data`) */
+    error: boolean;
     loading: boolean;
     updatedAt: number | null;
 }
 
-/** A request slower than this counts as failed, and the next one gets its turn */
-const TIMEOUT_MS = 25000;
+const idle = (url: string | null) => ({ data: null, error: false, loading: !!url, updatedAt: null });
 
 interface LiveOptions {
     /**
@@ -28,9 +29,8 @@ interface LiveOptions {
  * Pass `null` as url to stay idle.
  */
 export function useLiveData<T>(url: string | null, intervalMs = 0, { live = false }: LiveOptions = {}) {
-    const [state, setState] = useState<LiveState<T>>({ data: null, error: null, loading: !!url, updatedAt: null });
+    const [state, setState] = useState<LiveState<T> & { url: string | null }>({ ...idle(url), url });
     const controller = useRef<AbortController | null>(null);
-    const urlRef = useRef(url);
 
     // Data saver slows polling down; switching it only re-times, it doesn't reload
     const every = saverInterval(intervalMs, useDataSaver());
@@ -40,42 +40,32 @@ export function useLiveData<T>(url: string | null, intervalMs = 0, { live = fals
     }, [live, every]);
 
     const load = useCallback(async () => {
-        const target = urlRef.current;
-        if (!target) return;
+        if (!url) return;
         controller.current?.abort();
         const ctrl = new AbortController();
         controller.current = ctrl;
-        let slow = false;
-        const timeout = setTimeout(() => {
-            slow = true;
-            ctrl.abort();
-        }, TIMEOUT_MS);
-        const current = (s: LiveState<T>) => (s.updatedAt !== null && Date.now() - s.updatedAt > maxAge.current ? null : s.data);
-        setState((s) => ({ ...s, data: current(s), loading: true }));
-        try {
-            const res = await fetch(target, { signal: ctrl.signal });
-            const json = await res.json();
-            if (!res.ok) throw new Error(json?.error || 'Error de conexión');
-            if (urlRef.current === target) setState({ data: json as T, error: null, loading: false, updatedAt: Date.now() });
-        } catch (err) {
-            if ((err as Error).name === 'AbortError' && !slow) return;
-            setState((s) => ({ ...s, data: current(s), error: (!slow && (err as Error).message) || 'Error de conexión', loading: false }));
-        } finally {
-            clearTimeout(timeout);
-            if (controller.current === ctrl) controller.current = null;
-        }
-    }, []);
+        /** What's still worth showing of this same url */
+        const before = (s: LiveState<T> & { url: string | null }) => {
+            if (s.url !== url) return { ...idle(url), url };
+            const old = s.updatedAt !== null && Date.now() - s.updatedAt > maxAge.current;
+            return old ? { ...s, data: null } : s;
+        };
+        setState((s) => ({ ...before(s), loading: true }));
+        await api<T>(url, { signal: ctrl.signal }).then(
+            (data) => {
+                if (!ctrl.signal.aborted) setState({ url, data, error: false, loading: false, updatedAt: Date.now() });
+            },
+            () => {
+                if (!ctrl.signal.aborted) setState((s) => ({ ...before(s), error: true, loading: false }));
+            },
+        );
+        if (controller.current === ctrl) controller.current = null;
+    }, [url]);
 
     useEffect(() => {
-        urlRef.current = url;
-        if (!url) {
-            setState({ data: null, error: null, loading: false, updatedAt: null });
-            return;
-        }
-        setState((s) => ({ ...s, data: null, error: null, updatedAt: null }));
         load();
         return () => controller.current?.abort();
-    }, [url, load]);
+    }, [load]);
 
     useEffect(() => {
         if (!url || !every) return;
@@ -98,5 +88,7 @@ export function useLiveData<T>(url: string | null, intervalMs = 0, { live = fals
         };
     }, [url, every, load]);
 
-    return { ...state, refresh: load };
+    // Until the new url has something to say, nothing of the old one shows
+    const { data, error, loading, updatedAt } = state.url === url ? state : idle(url);
+    return { data, error, loading, updatedAt, refresh: load };
 }

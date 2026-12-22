@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { api } from '@/lib/api';
 import type { LiveBus } from '@/types/transit';
 import { saverInterval, useDataSaver } from '@/lib/dataSaver';
 import { maxLiveAge, nextReading, type LiveReading } from '@/lib/liveReading';
@@ -11,7 +12,7 @@ export interface LiveBusRequest {
     nombre: string;
 }
 
-/** A round of requests slower than this counts as failed, and the next one gets its turn */
+/** A request slower than this counts as failed, and the next one gets its turn */
 const TIMEOUT_MS = 20000;
 
 /**
@@ -40,23 +41,16 @@ export function useLiveBuses(requests: LiveBusRequest[], baseIntervalMs = 8000):
             controller?.abort();
             const ctrl = new AbortController();
             controller = ctrl;
-            let slow = false;
-            const timeout = setTimeout(() => {
-                slow = true;
-                ctrl.abort();
-            }, TIMEOUT_MS);
-            const results = await Promise.allSettled(list.map(async (r) => {
-                const res = await fetch(`/api/live?ruta=${encodeURIComponent(r.codigo)}&nombre=${encodeURIComponent(r.nombre)}`, { signal: ctrl.signal });
-                if (!res.ok) throw new Error(String(res.status));
-                return ((await res.json()) as { buses: LiveBus[] }).buses;
-            }));
-            clearTimeout(timeout);
+            const results = await Promise.allSettled(list.map((r) => api<{ buses: LiveBus[] }>(
+                `/api/live?ruta=${encodeURIComponent(r.codigo)}&nombre=${encodeURIComponent(r.nombre)}`,
+                { signal: ctrl.signal, timeoutMs: TIMEOUT_MS },
+            )));
             if (controller === ctrl) controller = null;
-            if (cancelled || (ctrl.signal.aborted && !slow)) return;
+            if (cancelled || ctrl.signal.aborted) return;
             const now = Date.now();
             setByRoute((prev) => Object.fromEntries(list.map(({ key }, i) => {
                 const result = results[i];
-                return [key, nextReading(prev[key], result.status === 'fulfilled' ? result.value : null, now, maxAge)];
+                return [key, nextReading(prev[key], result.status === 'fulfilled' ? result.value.buses : null, now, maxAge)];
             })));
         };
 

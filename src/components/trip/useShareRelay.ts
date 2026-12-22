@@ -1,18 +1,14 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { api } from '@/lib/api';
 import { shareUpdate, type ShareHandle, type ShareUpdate } from '@/lib/tripShare';
 
 const HEARTBEAT_MS = 60000;
 
 /** One progress report for a shared trip (`leg` as the trip counts them). Failures are fine: the next report repeats the state. */
 export function reportShare(share: ShareHandle, progress: Omit<ShareUpdate, 'key'>, keepalive = false) {
-    return fetch(`/api/sigue/${share.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(shareUpdate(share, progress)),
-        keepalive,
-    }).catch(() => undefined);
+    return api(`/api/sigue/${share.id}`, { method: 'PUT', body: shareUpdate(share, progress), keepalive }).catch(() => undefined);
 }
 
 interface Progress {

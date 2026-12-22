@@ -8,6 +8,7 @@ import BottomSheet from '@/components/ui/BottomSheet';
 import RouteBadge from '@/components/transit/RouteBadge';
 import { useToast } from '@/components/ui/Toast';
 import { useAppStore, useHydrated } from '@/stores/app';
+import { api } from '@/lib/api';
 import { shareRoute } from '@/utils/share';
 import { colorForRouteCode } from '@/lib/color';
 import { isActiveNow, operatesToday } from '@/lib/schedule';
@@ -52,12 +53,8 @@ function toMapRoute(r: StoredMultiRoute, multi: boolean): MapRoute {
     };
 }
 
-async function fetchDetail(r: MapRoute): Promise<RouteDetailNormalized> {
-    const res = await fetch(`/api/routes/detail?id=${encodeURIComponent(r.id)}&nombre=${encodeURIComponent(r.nombre)}&codigo=${encodeURIComponent(r.codigo)}`);
-    const json = await res.json();
-    if (!res.ok) throw new Error(json?.error || 'error');
-    return json as RouteDetailNormalized;
-}
+const fetchDetail = (r: MapRoute) =>
+    api<RouteDetailNormalized>(`/api/routes/detail?id=${encodeURIComponent(r.id)}&nombre=${encodeURIComponent(r.nombre)}&codigo=${encodeURIComponent(r.codigo)}`);
 
 export default function RoutesMode({ map, ready, darkPreset, multi, initial }: Props) {
     const toast = useToast();

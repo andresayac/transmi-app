@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { BusFront, Check, Copy, Loader2, Share2, ShieldCheck, X } from 'lucide-react';
 import type { ActiveTrip } from '@/stores/app';
 import { useAppStore } from '@/stores/app';
+import { api } from '@/lib/api';
 import { buildSharedTrip, packTrip, shareUrl, shortShareUrl, type ShareSnapshot } from '@/lib/tripShare';
 import { atClock, bogotaClock } from '@/lib/schedule';
 import RouteBadge from '@/components/transit/RouteBadge';
@@ -46,13 +47,10 @@ export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, onClose }
     useEffect(() => {
         if (shareId) return;
         let cancelled = false;
-        fetch('/api/sigue', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ trip: buildSharedTrip(trip, { currentLeg, etaMs: etaMs ?? Date.now(), bus: riding ? bus?.label : null, by: shareName }) }),
+        api<{ id: string; key: string }>('/api/sigue', {
+            body: { trip: buildSharedTrip(trip, { currentLeg, etaMs: etaMs ?? Date.now(), bus: riding ? bus?.label : null, by: shareName }) },
         })
-            .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-            .then((created: { id: string; key: string }) => { if (!cancelled) setTripShare({ ...created, from: currentLeg }); })
+            .then((created) => { if (!cancelled) setTripShare({ ...created, from: currentLeg }); })
             .catch(() => { if (!cancelled) setShortFailed(true); });
         return () => { cancelled = true; };
         // Created once, with what's known when the sheet opens; later changes travel as reports

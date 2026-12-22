@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useCallback } from 'react';
-import { transmilenioApi } from '@/services/transmilenio';
+import { useState, useCallback, useRef } from 'react';
+import { whyFailed } from '@/lib/api';
+import { searchRoutes } from '@/services/transmilenio';
 import { RouteSearchResult } from '@/types/route';
 
 export function useRouteSearch() {
@@ -9,31 +10,26 @@ export function useRouteSearch() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
+    const latest = useRef(0);
 
     const search = useCallback(async (term: string) => {
         if (!term.trim()) return;
 
+        const mine = ++latest.current;
         setSearchTerm(term);
         setLoading(true);
         setError(null);
 
-        try {
-            const routes = await transmilenioApi.searchRoutes(term);
-            setResults(routes);
-        } catch (err) {
-            console.error('Search error:', err);
-            setError('Error al buscar rutas. Verifica tu conexión.');
-            setResults([]);
-        } finally {
-            setLoading(false);
-        }
+        const [routes, failure]: [RouteSearchResult[], string | null] = await searchRoutes(term).then(
+            (found) => [found, null],
+            (err) => [[], whyFailed(err, 'buscar rutas')],
+        );
+        // A slow answer to an earlier search doesn't replace the current one
+        if (mine !== latest.current) return;
+        setResults(routes);
+        setError(failure);
+        setLoading(false);
     }, []);
 
-    const clearSearch = useCallback(() => {
-        setResults([]);
-        setSearchTerm('');
-        setError(null);
-    }, []);
-
-    return { results, loading, error, searchTerm, search, clearSearch, setSearchTerm };
+    return { results, loading, error, searchTerm, search, setSearchTerm };
 }

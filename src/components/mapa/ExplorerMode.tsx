@@ -6,7 +6,8 @@ import type { Map as MapboxMap } from 'mapbox-gl';
 import { LocateFixed, Search, X } from 'lucide-react';
 import BottomSheet from '@/components/ui/BottomSheet';
 import { useToast } from '@/components/ui/Toast';
-import { transmilenioApi } from '@/services/transmilenio';
+import { plainText } from '@/lib/text';
+import { getStationCatalog } from '@/services/stationCatalog';
 import { haversine, formatDistance } from '@/lib/geo';
 import { panelPadding } from '@/lib/layout';
 import { ROUTE_COLORS } from '@/utils/constants';
@@ -33,7 +34,6 @@ interface Props {
     initialStation: string | null;
 }
 
-const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export default function ExplorerMode({ map, ready, darkPreset, layers, userLat, userLng, onRequestLocation, initialStation }: Props) {
     const router = useRouter();
@@ -60,7 +60,7 @@ export default function ExplorerMode({ map, ready, darkPreset, layers, userLat, 
     // Load all stations (client cache first, then server)
     useEffect(() => {
         let cancelled = false;
-        transmilenioApi.getAllEstaciones(attempt > 0)
+        getStationCatalog(attempt > 0)
             .then((data) => {
                 if (cancelled) return;
                 setStations(data);
@@ -101,10 +101,10 @@ export default function ExplorerMode({ map, ready, darkPreset, layers, userLat, 
     }, [filtered, userLat, userLng]);
 
     const results = useMemo(() => {
-        const q = normalize(query.trim());
+        const q = plainText(query);
         if (q.length < 2) return [];
         return stations
-            .filter((s) => normalize(s.nombre).includes(q) || s.codigo.toLowerCase().includes(q))
+            .filter((s) => plainText(s.nombre).includes(q) || s.codigo.toLowerCase().includes(q))
             .sort((a, b) => (a.sistema === 'TransMilenio' ? 0 : 1) - (b.sistema === 'TransMilenio' ? 0 : 1))
             .slice(0, 12);
     }, [stations, query]);

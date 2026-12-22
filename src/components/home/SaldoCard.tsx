@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import { CreditCard, Loader2, MapPin, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { transmilenioApi } from '@/services/transmilenio';
+import { whyFailed } from '@/lib/api';
+import { getCardBalance } from '@/services/transmilenio';
 import { useLiveData } from '@/hooks/useLiveData';
 import { useFare } from '@/hooks/useFare';
 import { useClock } from '@/components/plan/useClock';
@@ -11,15 +12,9 @@ import { useAppStore, useHydrated } from '@/stores/app';
 import { estimateBalance, titleCase, tripsLeft, type BalanceEstimate } from '@/lib/balance';
 import { bogotaNow, formatTime, openingState } from '@/lib/schedule';
 import { formatDistance } from '@/lib/geo';
-import type { ServicePoint } from '@/types/transit';
+import type { CardBalance, ServicePoint } from '@/types/transit';
 import { cn } from '@/lib/utils';
 
-interface SaldoEntry {
-    numero_tarjeta: string;
-    saldo_tarjeta: string;
-    tipo: string;
-    ultima_transaccion: string;
-}
 
 const cop = (value: number) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(value);
 
@@ -74,7 +69,7 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState('');
     const [loading, setLoading] = useState(false);
-    const [entry, setEntry] = useState<SaldoEntry | null>(null);
+    const [entry, setEntry] = useState<CardBalance | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     const number = editing ? draft : cardNumber;
@@ -87,19 +82,16 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
         setLoading(true);
         setError(null);
         try {
-            const data = await transmilenioApi.consultarSaldo(num);
-            const first: SaldoEntry | undefined = Array.isArray(data) ? data[0] : data;
-            const value = parseInt(first?.saldo_tarjeta || '');
-            if (!first || Number.isNaN(value)) {
+            const card = await getCardBalance(num);
+            if (!card) {
                 setError('No encontramos esa tarjeta. Revisa el número impreso al respaldo.');
             } else {
-                setEntry(first);
-                setCard(num, value);
+                setEntry(card);
+                setCard(num, card.value);
                 setEditing(false);
             }
         } catch (err) {
-            // fetch only fails by itself (TypeError) when TransMi can't be reached
-            setError(err instanceof TypeError ? 'Sin conexión. Revisa tu internet e intenta de nuevo.' : (err as Error).message);
+            setError(whyFailed(err, 'consultar el saldo'));
         }
         setLoading(false);
     };
@@ -168,7 +160,7 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
                 <div className="mt-4 flex items-center justify-between gap-3">
                     <div className="text-13 text-white/55 tabular">
                         •••• {number.slice(-4)}
-                        {entry?.ultima_transaccion && <> · último uso {relative(entry.ultima_transaccion)}</>}
+                        {entry?.lastTransaction && <> · último uso {relative(entry.lastTransaction)}</>}
                         {!entry && lastBalance && <> · consultado {relative(lastBalance.at)}</>}
                     </div>
                     <div className="flex items-center gap-1">
