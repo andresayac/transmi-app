@@ -42,11 +42,20 @@ export interface PlanLeg {
     /** Intermediate stops, excluding from/to */
     stops?: PlanStop[];
     suspendedStops?: number;
+    /** Planned clock times (epoch ms). Trips saved by earlier versions don't have them */
+    startsAt?: number;
+    endsAt?: number;
+    /** Rides: minutes at the stop before the bus leaves */
+    waitMin?: number;
 }
 
 export interface Itinerary {
     id: string;
+    /** From leaving the origin to arriving, waits included */
     durationMin: number;
+    /** When to leave and when you arrive (epoch ms). Trips saved by earlier versions don't have them */
+    departsAt?: number;
+    arrivesAt?: number;
     walkMeters: number;
     walkMin: number;
     transfers: number;
@@ -55,6 +64,7 @@ export interface Itinerary {
     tags: ItineraryTag[];
 }
 
+/** 'fastest' is the one that arrives first, which isn't always the shortest: that one may leave later */
 export type ItineraryTag = 'fastest' | 'fewest-transfers' | 'least-walking';
 
 export interface PlanResponse {

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { bodega, cached, loader, planner } from './upstream';
+import { bodega, cached, loader, planner, UpstreamError } from './upstream';
 import { BOGOTA_BBOX, LngLat, boundsOf, haversine, orderAlongLine, parseCoord, simplify } from '@/lib/geo';
 import { colorForRouteCode, readableOn, TRONCAL_COLORS, ZONAL_BLUE } from '@/lib/color';
 import type {
@@ -34,24 +34,38 @@ interface RawParada {
     sistema: string;
 }
 
-async function fetchParadas(search: string): Promise<RawParada[]> {
-    try {
-        const data = await loader<{ listParadas?: RawParada[] }>('getParaderosList', { search }, 7200);
-        return data.listParadas || [];
-    } catch {
-        return [];
-    }
+/** One search of the catalog, asked again once if it fails. */
+function fetchParadas(search: string): Promise<RawParada[]> {
+    const ask = async () => {
+        const { listParadas } = await loader<{ listParadas?: RawParada[] }>('getParaderosList', { search }, 7200);
+        if (!Array.isArray(listParadas)) throw new UpstreamError('loader:getParaderosList returned no list', 502);
+        return listParadas;
+    };
+    return ask().catch(ask);
 }
 
 const round5 = (n: number) => Math.round(n * 1e5) / 1e5;
 
-export function getStations(): Promise<StationMapEntry[]> {
-    return cached('stations', 2 * 60 * 60 * 1000, async () => {
+export interface StationCatalog {
+    stations: StationMapEntry[];
+    /** False when a search failed, so stops may be missing: fine to show, not to keep */
+    complete: boolean;
+}
+
+export function getStationCatalog(): Promise<StationCatalog> {
+    return cached<StationCatalog>('stations', (c) => (c.complete ? 2 * 60 * 60 * 1000 : 60 * 1000), async (previous) => {
         // "a" alone returns ~6700 stops, but a few names don't contain it
         const terms = ['a', 'e', 'o', 'portal', 'calle', 'carrera', 'estacion'];
-        const batches = await Promise.all(terms.map(fetchParadas));
+        const batches = await Promise.allSettled(terms.map(fetchParadas));
+        const complete = batches.every((b) => b.status === 'fulfilled');
+        // The last complete catalog beats a new one with holes: failing here keeps it
+        if (!complete && previous?.complete) throw new UpstreamError('Stations catalog came back incomplete', 502);
+
         const byId = new Map<string, RawParada>();
-        for (const batch of batches) for (const p of batch) if (!byId.has(p.id)) byId.set(p.id, p);
+        for (const batch of batches) {
+            if (batch.status !== 'fulfilled') continue;
+            for (const p of batch.value) if (!byId.has(p.id)) byId.set(p.id, p);
+        }
 
         const stations: StationMapEntry[] = [];
         for (const p of byId.values()) {
@@ -60,9 +74,13 @@ export function getStations(): Promise<StationMapEntry[]> {
             // 5 decimals ≈ 1 m: plenty for a stop, and ~150 KB lighter than the feed's 15 digits
             stations.push({ id: p.id, codigo: p.codigo, nombre: p.nombre, direccion: p.direccion, lat: round5(c.lat), lng: round5(c.lng), sistema: p.sistema });
         }
-        if (!stations.length) throw new Error('No stations returned');
-        return stations;
+        if (!stations.length) throw new UpstreamError('No stations returned', 502);
+        return { stations, complete };
     });
+}
+
+export async function getStations(): Promise<StationMapEntry[]> {
+    return (await getStationCatalog()).stations;
 }
 
 const normalizeText = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -240,6 +258,17 @@ export async function getRouteDetail(idRuta: string, nombre: string, codigo: str
 
 // ─── Live buses & ETAs ───────────────────────────────────
 
+/**
+ * A list from the live service. When nothing is coming it answers 200 with an
+ * empty body. Any other answer that isn't a list is a failure, and has to look
+ * like one: "no buses" sends people home.
+ */
+async function liveList<T>(path: string, body: Record<string, string>): Promise<T[]> {
+    const data = await bodega<T[]>(path, { method: 'POST', body, whenEmpty: [] });
+    if (!Array.isArray(data)) throw new UpstreamError(`bodega:${path} didn't return a list`, 502);
+    return data;
+}
+
 const normalizeOccupancy = (v?: string): Occupancy => {
     const s = (v || '').toUpperCase();
     if (s.startsWith('VAC')) return 'VACIO';
@@ -263,8 +292,11 @@ interface RawBus {
 }
 
 export async function getLiveBuses(codigo: string, nombre: string): Promise<LiveBus[]> {
-    const data = await bodega<RawBus[] | { error?: string }>('buses', { method: 'POST', body: { ruta: codigo, Nombre: nombre } });
-    if (!Array.isArray(data)) return [];
+    // 400 "Service Not Available" is how it answers for a route that isn't running at this hour
+    const data = await liveList<RawBus>('buses', { ruta: codigo, Nombre: nombre }).catch((err) => {
+        if (err instanceof UpstreamError && err.status === 400) return [];
+        throw err;
+    });
     return data
         .filter((b) => Number.isFinite(b.latitude) && Number.isFinite(b.longitude) && b.latitude !== 0)
         .map((b) => ({
@@ -296,12 +328,8 @@ interface RawEta {
 }
 
 export async function getStopEtas(estacion: string, ruta: string, idRuta: string, nombre: string): Promise<StopEta[]> {
-    const data = await bodega<RawEta[] | unknown>('getServicios', {
-        method: 'POST',
-        body: { estacion, ruta, idRuta, Nombre: nombre, Distancia: '100' },
-    });
-    if (!Array.isArray(data)) return [];
-    return (data as RawEta[])
+    const data = await liveList<RawEta>('getServicios', { estacion, ruta, idRuta, Nombre: nombre, Distancia: '100' });
+    return data
         .map((e) => ({
             vehicleId: e.vehicleid,
             label: e.etiqueta,
@@ -335,9 +363,8 @@ function minutesFromLabel(label: string): number | null {
 }
 
 export async function getArrivals(paradero: string): Promise<Arrival[]> {
-    const data = await bodega<RawArrival[] | unknown>('paradero/buses', { method: 'POST', body: { paradero } });
-    if (!Array.isArray(data)) return [];
-    return (data as RawArrival[])
+    const data = await liveList<RawArrival>('paradero/buses', { paradero });
+    return data
         .map((a) => {
             const color = colorForRouteCode(a.ruta_extraida, a.color_ruta);
             return {
@@ -370,7 +397,8 @@ interface RawPoint {
 export function getServicePoints(kind: 'recarga' | 'personalizacion'): Promise<ServicePoint[]> {
     return cached(`points:${kind}`, 12 * 60 * 60 * 1000, async () => {
         const data = await bodega<RawPoint[]>(kind === 'recarga' ? 'puntos_recarga' : 'puntos_personalizacion');
-        if (!Array.isArray(data)) return [];
+        // Never empty when it works: keep the last good list instead of showing none for 12 hours
+        if (!Array.isArray(data) || !data.length) throw new UpstreamError(`No ${kind} points returned`, 502);
         return data
             .filter((p) => Number.isFinite(p.latitud) && Number.isFinite(p.longitud) && p.latitud !== 0)
             .map((p) => ({
@@ -410,21 +438,21 @@ export async function getCardBalance(cardNumber: string): Promise<{ value: numbe
 
 // ─── Fare (from the official app's help file) ────────────
 
+/** 2026 fare, for when the file can't be read and there's no earlier reading */
+const FARE_FALLBACK = 3550;
+
 export function getFare(): Promise<number> {
     return cached('fare', 24 * 60 * 60 * 1000, async () => {
-        try {
-            const res = await fetch('https://firebasestorage.googleapis.com/v0/b/transmilenio-transmiapp.appspot.com/o/info.json?alt=media', {
-                next: { revalidate: 86400 },
-                signal: AbortSignal.timeout(8000),
-            });
-            const text = await res.text();
-            const match = text.match(/TransMilenio\s*:\s*<\/strong>\s*([\d.]+)/i);
-            const value = match ? parseInt(match[1].replace(/\./g, '')) : NaN;
-            return Number.isFinite(value) && value > 1000 ? value : 3550;
-        } catch {
-            return 3550;
-        }
-    });
+        const res = await fetch('https://firebasestorage.googleapis.com/v0/b/transmilenio-transmiapp.appspot.com/o/info.json?alt=media', {
+            next: { revalidate: 86400 },
+            signal: AbortSignal.timeout(8000),
+        });
+        const text = await res.text();
+        const match = text.match(/TransMilenio\s*:\s*<\/strong>\s*([\d.]+)/i);
+        const value = match ? parseInt(match[1].replace(/\./g, '')) : NaN;
+        if (!Number.isFinite(value) || value <= 1000) throw new Error('fare not found');
+        return value;
+    }).catch(() => FARE_FALLBACK);
 }
 
 // ─── Trip planner (OpenTripPlanner) ──────────────────────
@@ -434,6 +462,11 @@ interface RawStop {
     name: string;
     id: string;
     location: { lat: number; lng: number };
+}
+
+/** Epoch seconds */
+interface RawTime {
+    value?: number;
 }
 
 interface RawStep {
@@ -450,6 +483,8 @@ interface RawStep {
         line?: { color: string; name: string; short_name: string; agencies?: { name: string }[]; id: string; long_name: string };
         departure_stop?: RawStop;
         arrival_stop?: RawStop;
+        departure_time?: RawTime;
+        arrival_time?: RawTime;
     };
 }
 
@@ -460,6 +495,8 @@ interface RawPlan {
                 durationValue: number;
                 walkDistanceMeters: number;
                 transferencias: number;
+                departure_time?: RawTime;
+                arrival_time?: RawTime;
                 steps: RawStep[];
             }[];
         }[];
@@ -508,6 +545,32 @@ function lineColor(kind: PlanLine['kind'], code: string): string {
     return /^[A-Z]\d/i.test(code.trim()) && TRONCAL_COLORS[letter] ? TRONCAL_COLORS[letter] : '#404040';
 }
 
+const toMs = (time?: RawTime) => (time?.value ? time.value * 1000 : undefined);
+
+/**
+ * Clock times for every leg. The planner dates the trip and each ride. A walk
+ * starts when the previous leg ends, and what's left until the next bus leaves
+ * is waiting at the stop, which the durations alone don't count.
+ */
+function withTimes(legs: PlanLeg[], steps: RawStep[], departsAt: number, arrivesAt: number): PlanLeg[] {
+    let clock = departsAt;
+    return legs.map((leg, i) => {
+        if (leg.mode === 'WALK') {
+            const startsAt = clock;
+            clock = i === legs.length - 1 ? arrivesAt : clock + leg.durationMin * 60000;
+            return { ...leg, startsAt, endsAt: clock };
+        }
+        const startsAt = toMs(steps[i].transit_details?.departure_time) ?? clock;
+        const endsAt = toMs(steps[i].transit_details?.arrival_time) ?? startsAt + leg.durationMin * 60000;
+        const waitMin = Math.max(0, Math.round((startsAt - clock) / 60000));
+        clock = endsAt;
+        return { ...leg, startsAt, endsAt, waitMin };
+    });
+}
+
+/** Earliest arrival first; the shorter trip when they tie or the planner gave no times. */
+const byArrival = (a: Itinerary, b: Itinerary) => ((a.arrivesAt ?? 0) - (b.arrivesAt ?? 0)) || a.durationMin - b.durationMin;
+
 export async function planTrip(from: PlanPlace, to: PlanPlace, opts: { date?: string; time?: string } = {}): Promise<Itinerary[]> {
     const params: Record<string, string> = {
         origen: `${from.lat.toFixed(6)},${from.lng.toFixed(6)}`,
@@ -516,12 +579,13 @@ export async function planTrip(from: PlanPlace, to: PlanPlace, opts: { date?: st
     if (opts.date) params.date = opts.date;
     if (opts.time) params.time = opts.time;
 
-    const raw = await planner<RawPlan>(params);
+    const raw = await cached(`plan:${new URLSearchParams(params)}`, 45 * 1000, () => planner<RawPlan>(params), { staleOnError: false });
     const routes = raw.data?.routes || [];
 
     const itineraries: Itinerary[] = routes.map((r, idx) => {
         const leg = r.legs[0];
-        const legs: PlanLeg[] = leg.steps.map((s, i) => {
+        const departsAt = toMs(leg.departure_time), arrivesAt = toMs(leg.arrival_time);
+        const untimed: PlanLeg[] = leg.steps.map((s, i) => {
             const isLast = i === leg.steps.length - 1;
             const geometry = simplify(s.geometry?.coordinates || [[s.start_location.lng, s.start_location.lat], [s.end_location.lng, s.end_location.lat]]);
             if (s.travel_mode === 'TRANSIT' && s.transit_details?.line) {
@@ -556,11 +620,13 @@ export async function planTrip(from: PlanPlace, to: PlanPlace, opts: { date?: st
             };
         });
 
+        const legs = departsAt && arrivesAt ? withTimes(untimed, leg.steps, departsAt, arrivesAt) : untimed;
         const all = legs.flatMap((l) => l.geometry);
         const walkMeters = Math.round(leg.walkDistanceMeters || 0);
         return {
             id: `it-${idx}`,
             durationMin: Math.round((leg.durationValue || 0) / 60) || legs.reduce((s, l) => s + l.durationMin, 0),
+            ...(departsAt && arrivesAt ? { departsAt, arrivesAt } : {}),
             walkMeters,
             walkMin: legs.filter((l) => l.mode === 'WALK').reduce((s, l) => s + l.durationMin, 0),
             // Upstream 'transferencias' counts boardings (1 for a direct ride); derive real transfers from the legs
@@ -571,16 +637,17 @@ export async function planTrip(from: PlanPlace, to: PlanPlace, opts: { date?: st
         };
     });
 
-    if (itineraries.length) {
-        const by = <K extends keyof Itinerary>(k: K) => itineraries.reduce((best, it) => ((it[k] as number) < (best[k] as number) ? it : best));
-        by('durationMin').tags.push('fastest');
-        const fewest = by('transfers');
-        if (itineraries.filter((i) => i.transfers === fewest.transfers).length < itineraries.length) fewest.tags.push('fewest-transfers');
-        const leastWalk = by('walkMeters');
-        if (leastWalk.walkMeters < by('durationMin').walkMeters) leastWalk.tags.push('least-walking');
+    itineraries.sort(byArrival);
+    const [first] = itineraries;
+    if (first) {
+        const least = (k: 'transfers' | 'walkMeters') => itineraries.reduce((best, it) => (it[k] < best[k] ? it : best));
+        first.tags.push('fastest');
+        const fewest = least('transfers');
+        if (itineraries.some((it) => it.transfers > fewest.transfers)) fewest.tags.push('fewest-transfers');
+        const leastWalk = least('walkMeters');
+        if (leastWalk.walkMeters < first.walkMeters) leastWalk.tags.push('least-walking');
     }
-
-    return itineraries.sort((a, b) => a.durationMin - b.durationMin);
+    return itineraries;
 }
 
 // ─── Geocoding (Photon / OpenStreetMap + our stations) ───
@@ -625,7 +692,8 @@ export async function searchPlaces(query: string, near?: { lat: number; lng: num
                 headers: { 'User-Agent': 'TransMi/3 (educational project)' },
                 signal: AbortSignal.timeout(8000),
             });
-            if (!res.ok) return [] as PlanPlace[];
+            // A hiccup isn't "no results": don't remember it for ten minutes
+            if (!res.ok) throw new Error(`photon ${res.status}`);
             const data = (await res.json()) as { features?: PhotonFeature[] };
             const seen = new Set<string>();
             return (data.features || [])

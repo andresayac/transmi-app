@@ -433,7 +433,8 @@ class TransMilenioService {
         const data = await response.json();
         const stations: StationMapEntry[] = data.stations || [];
 
-        this.saveStationCache({ stations, timestamp: Date.now() });
+        // An incomplete catalog is good enough for now, but the copy kept for weeks has to be whole
+        if (data.complete !== false) this.saveStationCache({ stations, timestamp: Date.now() });
         return stations;
     }
 

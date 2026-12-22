@@ -50,9 +50,10 @@ export class UpstreamError extends Error {
 
 const DEFAULT_TIMEOUT = 15000;
 
-async function readJson<T>(response: Response, label: string): Promise<T> {
+async function readJson<T>(response: Response, label: string, whenEmpty?: T): Promise<T> {
     const text = await response.text();
     if (!response.ok) throw new UpstreamError(`${label} responded ${response.status}`, response.status);
+    if (whenEmpty !== undefined && !text.trim()) return whenEmpty;
     try {
         return JSON.parse(text) as T;
     } catch {
@@ -71,11 +72,17 @@ export async function loader<T = unknown>(fn: string, params: Record<string, str
     return readJson<T>(response, `loader:${fn}`);
 }
 
+interface BodegaInit<T> {
+    method?: 'GET' | 'POST';
+    body?: unknown;
+    query?: Record<string, string>;
+    revalidate?: number;
+    /** What a 200 with an empty body means. Without it, that answer is an error */
+    whenEmpty?: T;
+}
+
 /** Call the live-data service. Goes through PROXY_BASE when configured (needed outside Colombia). */
-export async function bodega<T = unknown>(
-    path: string,
-    init: { method?: 'GET' | 'POST'; body?: unknown; query?: Record<string, string>; revalidate?: number } = {},
-): Promise<T> {
+export async function bodega<T = unknown>(path: string, init: BodegaInit<T> = {}): Promise<T> {
     const qs = init.query ? `?${new URLSearchParams(init.query).toString()}` : '';
     const target = `${BODEGA_BASE}/${path.replace(/^\//, '')}${qs}`;
     const url = PROXY_BASE ? `${PROXY_BASE}?url=${encodeURIComponent(target)}` : target;
@@ -86,43 +93,78 @@ export async function bodega<T = unknown>(
         ...(init.revalidate ? { next: { revalidate: init.revalidate } } : { cache: 'no-store' as const }),
         signal: AbortSignal.timeout(DEFAULT_TIMEOUT),
     });
-    return readJson<T>(response, `bodega:${path}`);
+    return readJson<T>(response, `bodega:${path}`, init.whenEmpty);
 }
 
-/** OpenTripPlanner. Called directly: the planner rejects requests coming through the proxy. */
+/**
+ * OpenTripPlanner. Called directly: the planner rejects requests coming through the proxy.
+ * Never through Next's fetch cache, which answers with the old plan first and refreshes later:
+ * a plan is only good for about a minute (see planTrip).
+ */
 export async function planner<T = unknown>(params: Record<string, string>): Promise<T> {
     const qs = new URLSearchParams({ lServicio: 'Rutas', lTipo: 'api', lFuncion: 'consultarCache', lenguaje: 'es', ...params });
     const response = await fetch(`${PLANNER_BASE}?${qs.toString()}`, {
         headers: { uuid: DEVICE_UUID, version: APP_VERSION },
-        next: { revalidate: 60 },
+        cache: 'no-store',
         signal: AbortSignal.timeout(25000),
     });
     return readJson<T>(response, 'planner');
 }
 
-/** Tiny in-memory TTL cache for expensive server-side aggregations. */
-const memo = new Map<string, { value: unknown; expires: number; pending?: Promise<unknown> }>();
+interface MemoEntry {
+    value: unknown;
+    expires: number;
+    pending?: Promise<unknown>;
+    /** Still useful after it expires (see staleOnError) */
+    keep: boolean;
+}
 
-export async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
-    const hit = memo.get(key);
+/** Tiny in-memory TTL cache for expensive server-side aggregations. */
+const memo = new Map<string, MemoEntry>();
+const MEMO_MAX = 500;
+
+/** Keep the cache bounded: coordinates and searches make endless keys. The first to expire go first. */
+function prune() {
     const now = Date.now();
-    if (hit && hit.expires > now) return hit.value as T;
+    for (const [key, entry] of memo) if (!entry.keep && !entry.pending && entry.expires <= now) memo.delete(key);
+    if (memo.size <= MEMO_MAX) return;
+    const idle = [...memo].filter(([, entry]) => !entry.pending).sort((a, b) => a[1].expires - b[1].expires);
+    for (const [key] of idle.slice(0, memo.size - MEMO_MAX * 0.8)) memo.delete(key);
+}
+
+interface CacheOptions {
+    /** Answer with the last value when a refresh fails (default). Off for data that misleads once it's old */
+    staleOnError?: boolean;
+}
+
+/**
+ * `ttlMs` can depend on the value (an incomplete one lasts less), and `load`
+ * gets the previous value, to decide whether the new one is worth keeping.
+ */
+export async function cached<T>(
+    key: string,
+    ttlMs: number | ((value: T) => number),
+    load: (previous?: T) => Promise<T>,
+    { staleOnError = true }: CacheOptions = {},
+): Promise<T> {
+    const hit = memo.get(key);
+    if (hit && hit.expires > Date.now()) return hit.value as T;
     if (hit?.pending) return hit.pending as Promise<T>;
 
-    const pending = load()
+    const pending = load(hit?.value as T | undefined)
         .then((value) => {
-            memo.set(key, { value, expires: Date.now() + ttlMs });
+            memo.set(key, { value, expires: Date.now() + (typeof ttlMs === 'function' ? ttlMs(value) : ttlMs), keep: staleOnError });
+            prune();
             return value;
         })
         .catch((err) => {
-            // Serve stale data on failure when we have it
-            if (hit) {
-                memo.set(key, { value: hit.value, expires: Date.now() + 60000 });
+            if (hit && staleOnError) {
+                memo.set(key, { value: hit.value, expires: Date.now() + 60000, keep: true });
                 return hit.value as T;
             }
             memo.delete(key);
             throw err;
         });
-    memo.set(key, { value: hit?.value, expires: hit?.expires ?? 0, pending });
+    memo.set(key, { value: hit?.value, expires: hit?.expires ?? 0, pending, keep: staleOnError });
     return pending;
 }

@@ -20,5 +20,5 @@ export async function GET(request: Request) {
             time: q.get('time') || undefined,
         });
         return { itineraries, from, to, requestedAt: new Date().toISOString() };
-    }, 60);
+    }); // Never cached on the way: a plan is about this minute's buses
 }
