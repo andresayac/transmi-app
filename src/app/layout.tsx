@@ -7,6 +7,7 @@ import ThemeSync, { themeBootScript } from '@/components/layout/ThemeSync';
 import { ToastProvider } from '@/components/ui/Toast';
 import AppUpdates from '@/components/pwa/AppUpdates';
 import OfflineNotice from '@/components/pwa/OfflineNotice';
+import { installBootScript } from '@/hooks/useInstall';
 
 const barlow = Barlow({
   subsets: ['latin'],
@@ -28,8 +29,8 @@ export const metadata: Metadata = {
   keywords: ['TransMilenio', 'Bogotá', 'transporte público', 'rutas', 'SITP', 'buses', 'planeador'],
   manifest: '/manifest.json',
   icons: {
-    icon: '/icon-512.png',
-    apple: '/icon-512.png',
+    icon: { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+    apple: '/apple-touch-icon.png',
   },
   appleWebApp: {
     capable: true,
@@ -53,7 +54,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es-CO" className={`${barlow.variable} ${barlowCondensed.variable}`} suppressHydrationWarning>
       <head>
+        {/* One each: they come from client files, so here they're references and can't be joined */}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: installBootScript }} />
       </head>
       <body className="font-sans antialiased">
         <ThemeSync />

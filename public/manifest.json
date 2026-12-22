@@ -8,7 +8,6 @@
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",
-  "orientation": "portrait",
   "scope": "/",
   "categories": [
     "transportation",
@@ -29,7 +28,7 @@
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -41,25 +40,89 @@
       "short_name": "Planear",
       "description": "¿A dónde vas?",
       "url": "/planear",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/shortcut-planear.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Mapa en vivo",
       "short_name": "Mapa",
       "url": "/mapa",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/shortcut-mapa.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Asistente",
       "short_name": "Asistente",
       "url": "/asistente",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/shortcut-asistente.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Viaje en curso",
       "short_name": "Viaje",
       "url": "/viaje",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/shortcut-viaje.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "screenshots": [
+    {
+      "src": "/capturas/captura-mapa.jpg",
+      "sizes": "720x1558",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Los buses en vivo sobre el mapa de Bogotá"
+    },
+    {
+      "src": "/capturas/captura-planear.jpg",
+      "sizes": "720x1558",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Todas las formas de llegar, con la hora de cada bus"
+    },
+    {
+      "src": "/capturas/captura-viaje.jpg",
+      "sizes": "720x1558",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Tu viaje parada por parada, con aviso antes de bajarte"
+    },
+    {
+      "src": "/capturas/captura-estacion.jpg",
+      "sizes": "720x1558",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Qué rutas pasan por cada estación y a qué hora"
+    },
+    {
+      "src": "/capturas/captura-computador.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "TransMi en el computador"
     }
   ]
 }

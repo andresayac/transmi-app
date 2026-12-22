@@ -18,6 +18,7 @@ import type { PlanPlace } from '@/types/transit';
 import { cn } from '@/lib/utils';
 import { phoneAsksToSaveData, useDataSaver } from '@/lib/dataSaver';
 import { pushSubscription, pushSupport } from '@/lib/pwa';
+import { useInstall } from '@/hooks/useInstall';
 
 function timeAgo(dateStr: string): string {
     const d = new Date(dateStr);
@@ -85,6 +86,21 @@ function LockAlertsRow() {
             </span>
             <Switch checked={on && support === 'ok' && !denied} onChange={toggle} label="Avisos con la app cerrada" />
         </div>
+    );
+}
+
+/** Always here, for whoever closed the home banner; gone once installed. */
+function InstallRow() {
+    const { state } = useInstall();
+    if (state === null || state === 'installed') return null;
+    return (
+        <Link href="/instalar" className="flex items-center justify-between gap-3 py-3">
+            <span>
+                <span className="block text-15 font-medium">Instalar TransMi</span>
+                <span className="block text-13 text-muted-foreground">En tu pantalla de inicio, como cualquier app</span>
+            </span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        </Link>
     );
 }
 
@@ -305,7 +321,7 @@ export default function GuardadosPage() {
                     {/* ── Settings ───────────────────── */}
                 </div>
 
-                <section aria-labelledby="ajustes-title" className="pb-4 lg:rounded-[22px] lg:border lg:border-border lg:p-6">
+                <section id="ajustes" aria-labelledby="ajustes-title" className="scroll-mt-24 pb-4 lg:rounded-[22px] lg:border lg:border-border lg:p-6">
                     <h2 id="ajustes-title" className="font-signage text-24 font-bold mb-2">Ajustes</h2>
                     <div className="divide-y divide-border">
                         <div className="flex items-center justify-between gap-3 py-3">
@@ -374,6 +390,7 @@ export default function GuardadosPage() {
                             />
                         </div>
                         <LockAlertsRow />
+                        <InstallRow />
                         <Link href="/conectar" className="flex items-center justify-between gap-3 py-3">
                             <span>
                                 <span className="block text-15 font-medium">Úsala desde tu IA</span>

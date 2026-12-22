@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { Check, Copy } from 'lucide-react';
 import AppHeader from '@/components/layout/AppHeader';
 import Segmented from '@/components/ui/Segmented';
+import Steps from '@/components/ui/Steps';
 import { useToast } from '@/components/ui/Toast';
 
 const REPO = 'https://github.com/andresayac/transmi-app';
@@ -54,23 +55,13 @@ function CopyButton({ text, label }: { text: string; label: string }) {
     );
 }
 
-function Step({ n, children }: { n: number; children: React.ReactNode }) {
-    return (
-        <li className="flex gap-3 text-15">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground text-13 font-bold text-background tabular">{n}</span>
-            <span className="pt-0.5">{children}</span>
-        </li>
-    );
-}
 
 /** One app's steps: who can use it, the steps, and the fine print. */
 function Guide({ lead, steps, note }: { lead: string; steps: React.ReactNode[]; note: string }) {
     return (
         <>
             <p className="text-14 text-muted-foreground mb-3">{lead}</p>
-            <ol className="space-y-3">
-                {steps.map((step, i) => <Step key={i} n={i + 1}>{step}</Step>)}
-            </ol>
+            <Steps steps={steps} />
             <p className="mt-3 text-13 text-muted-foreground">{note}</p>
         </>
     );

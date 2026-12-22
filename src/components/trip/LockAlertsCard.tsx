@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { BellOff, BellRing, Loader2, Share, SquarePlus } from 'lucide-react';
 import type { LockAlertsStatus } from './useLockAlerts';
 
@@ -29,7 +30,7 @@ export default function LockAlertsCard({ status, riding, busLabel, onEnable, onR
         return (
             <p className="mt-3 rounded-2xl bg-secondary p-4 text-13 leading-relaxed">
                 <b className="block text-14">¿Quieres los avisos mientras usas otra app?</b>
-                En iPhone solo llegan con TransMi instalada: toca <Share className="inline w-4 h-4 -mt-0.5" aria-label="Compartir" /> <b>Compartir</b> y luego <SquarePlus className="inline w-4 h-4 -mt-0.5" aria-hidden /> <b>Agregar a inicio</b>.
+                En iPhone solo llegan con TransMi instalada: toca <Share className="inline w-4 h-4 -mt-0.5" aria-hidden /> <b>Compartir</b> y luego <SquarePlus className="inline w-4 h-4 -mt-0.5" aria-hidden /> <b>Agregar a Inicio</b>. <Link href="/instalar" className="underline underline-offset-4">Ver los pasos</Link>
             </p>
         );
     }

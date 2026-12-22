@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/MCP-Claude_·_ChatGPT_·_Gemini-D97757" alt="MCP" />
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss" alt="Tailwind" />
-  <img src="https://img.shields.io/badge/pruebas-75_con_Vitest-6E9F18?logo=vitest" alt="75 pruebas con Vitest" />
+  <img src="https://img.shields.io/badge/pruebas-160_con_Vitest-6E9F18?logo=vitest" alt="160 pruebas con Vitest" />
 </p>
 
 <p align="center">
@@ -131,7 +131,7 @@ flowchart LR
 ### 🏠 Inicio
 - **Tu rutina**: aprende tus viajes frecuentes (y usa Casa/Trabajo) para decirte **"Sal en 6 min"**, sumando la caminata y el próximo bus en la dirección correcta
 - **Mis paradas**: fija las estaciones que usas a diario y mira sus llegadas en vivo apenas abres la app
-- **Instalar TransMi**: aviso para agregarla a la pantalla de inicio (Android e iPhone)
+- **Instalar TransMi**: aviso en el celular para tenerla en la pantalla de inicio, y una página (`/instalar`) con los pasos de cada teléfono y navegador, lista para compartir
 - **¿A dónde vas?**: un toque para planear, con accesos a Casa, Trabajo, lugares guardados y recientes
 - **Cerca de ti**: la estación de **TransMilenio** o el paradero del **SITP** más cercano (eliges cuál; recuerda tu elección) con un **tablero de llegadas en vivo** (animación tipo split-flap), y los otros paraderos a pocos pasos, como el del otro lado de la calle
 - **Clima** de Bogotá con aviso de **"lluvia en ~N min"**
@@ -140,7 +140,7 @@ flowchart LR
 ### 🧭 Planeador de viajes (`/planear`)
 - Origen y destino con búsqueda de lugares (OpenStreetMap), estaciones, tu ubicación y lugares guardados
 - Itinerarios del planeador oficial (OpenTripPlanner) con barra de tramos proporcional al tiempo, transbordos y caminata
-- Etiquetas **Más rápida / Menos transbordos / Menos caminata** y aviso del **próximo bus** en la estación de abordaje
+- Etiquetas **Llega primero / Menos transbordos / Menos caminata** y aviso del **próximo bus** en la estación de abordaje
 - Detalle con mapa, paso a paso y paradas intermedias
 
 ### 🛰️ Modo viaje (`/viaje`)
@@ -247,7 +247,7 @@ La pantalla **`/conectar`** (enlazada desde Guardados y el asistente) explica lo
 
 ## 🧪 Cómo se construyó y se probó
 
-- **75 pruebas con Vitest** en 12 archivos sobre la lógica que no se ve: rutina, saldo y viajes que alcanzan, festivos, ahorro de datos, dirección de los buses, geometría, enlaces compartidos, avisos push, el servidor MCP y el alcance del asistente (`pnpm test`).
+- **160 pruebas con Vitest** en 21 archivos sobre la lógica que no se ve: horas reales de salida y llegada, servicio después de la medianoche, rutina, saldo y viajes que alcanzan, festivos, ahorro de datos, datos en vivo vencidos, dirección de los buses, geometría, enlaces compartidos, viajes olvidados, avisos push, límites por persona, instalación según el teléfono, el servidor MCP y el alcance del asistente (`pnpm test`).
 - **Modo simulación** (`/viaje?demo=1`) para recorrer un viaje completo sin moverse, con avisos y voz.
 - **`GET /api/asistente?probar=1`** verifica la conexión con el proveedor de IA y que el modelo sepa llamar herramientas.
 - **Los videos del demo** se grabaron sobre la app funcionando con datos en vivo; *Sigue mi viaje* siguió un bus B12 real.
@@ -297,6 +297,9 @@ src/
 │   ├── explorar/             # Rutas, troncales, zonas, paradas
 │   ├── favoritos/            # Guardados, movilidad y ajustes
 │   ├── conectar/             # Cómo usar TransMi desde Claude, ChatGPT o Gemini (MCP)
+│   ├── instalar/             # Cómo instalarla en cada teléfono y navegador
+│   ├── offline/              # Lo que se abre sin conexión cuando una pantalla necesita internet
+│   ├── sw.js/                # Entrega service-worker.js con la versión de cada compilación
 │   └── api/
 │       ├── plan/             # Planeador (OpenTripPlanner oficial)
 │       ├── geocode/          # Lugares y dirección inversa
@@ -315,12 +318,14 @@ src/
 │   ├── transit/              # RouteBadge, LineDiagram, ArrivalBoard, SegmentBar…
 │   ├── mapa/  plan/  trip/   # Piezas de cada experiencia
 │   ├── assistant/            # Chat, tarjetas, voz
+│   ├── pwa/                  # Instalar, versión nueva, sin conexión
 │   └── home/  places/  brand/  layout/  ui/
 ├── lib/
 │   ├── server/               # Clientes upstream, normalizadores, asistente, MCP, avisos (tripAlerts/)
 │   ├── geo.ts  schedule.ts  color.ts  mapbox.ts
 ├── stores/app.ts             # Estado persistente
-└── hooks/                    # useLiveData, useGeolocation…
+├── service-worker.js         # Abrir sin señal, versiones nuevas y notificaciones
+└── hooks/                    # useLiveData, useGeolocation, useInstall…
 docs/media/                   # Vistas previas animadas del README
 ```
 
@@ -351,10 +356,18 @@ pnpm test                    # pruebas de la lógica (Vitest)
 | `NEXT_PUBLIC_MAP_PROVIDER` | ❌ Opcional | `mapbox` o `openfreemap`. Sin definir: Mapbox, con cambio automático a OpenFreeMap si Mapbox rechaza las teselas |
 | `DATA_DIR` | ❌ Opcional | Carpeta de los viajes compartidos y de los avisos (por defecto `./.data`) |
 | `TRUSTED_PROXIES` | ❌ Opcional | Proxies con IP pública delante de la app, para reconocer la IP de cada persona en los límites de solicitudes. Por defecto `1`; con Cloudflare delante de nginx, `2` |
+| `APP_BUILD` | ❌ Opcional | Nombre de la versión al compilar (`pnpm build`), por ejemplo el commit. Sin definir, cada compilación es una versión distinta. Defínela si compilas el mismo código en varios servidores |
 | `VAPID_PUBLIC_KEY` · `VAPID_PRIVATE_KEY` | ❌ Opcional | Llaves de las notificaciones push. Sin definir, se generan solas la primera vez y se guardan en `DATA_DIR/vapid.json` |
 | `VAPID_SUBJECT` | ❌ Opcional | Contacto para los servicios push (`mailto:…` o `https://…`). Por defecto, la dirección https del sitio |
 
 Para verificar la conexión y que el modelo llame herramientas: `GET /api/asistente?probar=1`.
+
+#### TransMi como app instalada
+
+- **Necesita HTTPS** (o `localhost`) y una compilación de producción: con `pnpm dev` el service worker se quita para no servir código viejo.
+- **Abre sin señal**: Inicio, tu viaje, Planear, Explorar y Guardados quedan guardados en el teléfono. Los buses en vivo, el mapa y los viajes nuevos sí necesitan internet.
+- **Versiones nuevas**: al publicar, quien tenga la app abierta ve “Hay una versión nueva · Actualizar” en Inicio o Guardados, nunca en medio de un viaje. Si no la toca, se actualiza al cerrar y volver a abrir.
+- Si usas una CDN, `/sw.js` no debe quedar en su caché: la app lo entrega con `Cache-Control: no-cache`.
 
 #### Sobre `PROXY_BASE`
 
