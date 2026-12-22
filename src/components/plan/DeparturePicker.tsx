@@ -44,14 +44,14 @@ export default function DeparturePicker({ value, today, nowTime, onChange }: Dep
                         value={value.date}
                         min={today}
                         onChange={(e) => e.target.value && onChange({ ...value, date: e.target.value })}
-                        className="h-9 px-2.5 rounded-lg bg-secondary text-14 text-foreground outline-none focus:ring-2 focus:ring-ring tabular"
+                        className="h-9 px-2 rounded-lg bg-secondary text-16 text-foreground outline-none focus:ring-2 focus:ring-ring tabular"
                         aria-label="Día de salida"
                     />
                     <input
                         type="time"
                         value={value.time}
                         onChange={(e) => e.target.value && onChange({ ...value, time: e.target.value })}
-                        className="h-9 px-2.5 rounded-lg bg-secondary text-14 text-foreground outline-none focus:ring-2 focus:ring-ring tabular"
+                        className="h-9 px-2 rounded-lg bg-secondary text-16 text-foreground outline-none focus:ring-2 focus:ring-ring tabular"
                         aria-label="Hora de salida"
                     />
                 </div>

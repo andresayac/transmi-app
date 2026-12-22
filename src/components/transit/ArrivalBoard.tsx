@@ -109,7 +109,7 @@ export default function ArrivalBoard({ paradero, title, limit = 6, className, on
                             <RouteBadge code={a.code} color={a.color} size="sm" />
                             <div className="flex-1 min-w-0">
                                 <FlapText value={a.destination} className="block truncate font-signage text-16 font-medium text-white/90" stagger={12} />
-                                {!compact && <span className="block text-11 text-white/40 tabular">{a.distanceLabel}</span>}
+                                {!compact && <span className="block text-11 text-white/55 tabular">{a.distanceLabel}</span>}
                             </div>
                             <FlapText
                                 value={minutesText(a)}

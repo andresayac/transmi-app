@@ -16,7 +16,7 @@ export default function AppHeader({ title, right, className, width = 'wide' }: {
 }) {
     return (
         // On computers the logo and the theme live in the navigation rail; a header with nothing else goes away
-        <header className={cn('sticky top-0 z-40 bg-background/90 backdrop-blur-xl', !title && !right && 'lg:hidden', className)}>
+        <header className={cn('sticky top-0 z-40 bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl', !title && !right && 'lg:hidden', className)}>
             <div className={cn('flex items-center justify-between max-w-lg mx-auto px-4 h-14 lg:h-20 lg:px-8', WIDTH[width])}>
                 <div className="flex items-center gap-2.5 min-w-0">
                     <TransMiLogo size={34} className="lg:hidden" />

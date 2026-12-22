@@ -180,7 +180,7 @@ export default function ExplorerMode({ map, ready, darkPreset, layers, userLat, 
                                         onFocus={() => setSnap(1)}
                                         onChange={(e) => setQuery(e.target.value)}
                                         placeholder="Buscar estación o paradero"
-                                        className="w-full h-12 pl-10 pr-10 rounded-full bg-secondary text-15 placeholder:text-muted-foreground border border-transparent focus:border-ring focus:outline-none"
+                                        className="w-full h-12 pl-10 pr-10 rounded-full bg-secondary text-16 placeholder:text-muted-foreground border border-transparent focus:border-ring focus:outline-none"
                                     />
                                     {query && (
                                         <button

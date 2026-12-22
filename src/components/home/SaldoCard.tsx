@@ -137,7 +137,7 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
             {estimate && !showForm && (
                 <p className={cn('mt-2 text-14 leading-snug', low ? 'text-[#FCBD1B]' : 'text-white/75')}>
                     {coverageText(estimate, trips ?? 0)}{' '}
-                    <span className="text-white/45">Pasaje {cop(fare)}</span>
+                    <span className="text-white/60">Pasaje {cop(fare)}</span>
                 </p>
             )}
 
@@ -154,7 +154,7 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
                         placeholder="Número de tarjeta"
                         value={draft}
                         onChange={(e) => setDraft(e.target.value.replace(/\D/g, '').slice(0, 20))}
-                        className="flex-1 min-w-0 h-11 rounded-xl bg-white/10 px-3.5 text-16 tabular placeholder:text-white/40 outline-none focus:ring-2 focus:ring-white/40"
+                        className="flex-1 min-w-0 h-11 rounded-xl bg-white/10 px-3.5 text-16 tabular placeholder:text-white/60 outline-none focus:ring-2 focus:ring-white/40"
                     />
                     <button
                         type="submit"

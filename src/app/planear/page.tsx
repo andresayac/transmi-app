@@ -245,8 +245,8 @@ function Planner() {
     return (
         <div className="min-h-dvh lg:fixed lg:inset-0 lg:left-[var(--rail)] lg:flex">
             <div className="pb-[max(env(safe-area-inset-bottom),24px)] lg:w-[440px] lg:shrink-0 lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-border">
-                <header className="sticky top-0 z-30 bg-background/92 backdrop-blur-xl">
-                    <div className="flex items-center gap-2 px-3 h-14 pt-[env(safe-area-inset-top)] lg:h-20 lg:px-5">
+                <header className="sticky top-0 z-30 bg-background/92 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+                    <div className="flex items-center gap-2 px-3 h-14 lg:h-20 lg:px-5">
                         <button type="button" onClick={goBack} className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-accent active:scale-95 lg:hidden" aria-label="Volver">
                             <ArrowLeft className="w-5 h-5" />
                         </button>

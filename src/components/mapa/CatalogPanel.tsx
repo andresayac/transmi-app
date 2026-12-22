@@ -162,7 +162,7 @@ export default function CatalogPanel({ onSelectRoutes, onClose }: CatalogPanelPr
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     placeholder="Código o destino, ej. E44 o Portal Norte"
-                                    className="w-full h-11 pl-10 pr-3 rounded-full bg-secondary text-15 placeholder:text-muted-foreground border border-transparent focus:border-ring focus:outline-none"
+                                    className="w-full h-11 pl-10 pr-3 rounded-full bg-secondary text-16 placeholder:text-muted-foreground border border-transparent focus:border-ring focus:outline-none"
                                 />
                             </label>
                             <div className="flex gap-1.5 overflow-x-auto scrollbar-hidden -mx-4 px-4">

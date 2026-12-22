@@ -22,7 +22,7 @@ const barlowCondensed = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
-  title: 'TransMi — Rutas de Bogotá',
+  title: { default: 'TransMi — Rutas de Bogotá', template: '%s · TransMi' },
   description: 'Planea tus viajes, mira los buses en vivo y pregúntale al asistente sobre el sistema de transporte de Bogotá',
   keywords: ['TransMilenio', 'Bogotá', 'transporte público', 'rutas', 'SITP', 'buses', 'planeador'],
   manifest: '/manifest.json',
@@ -32,7 +32,8 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    // "black-translucent" always writes the time and battery in white, unreadable on the light theme
+    statusBarStyle: 'default',
     title: 'TransMi',
   },
 };
@@ -40,8 +41,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#ffffff' },
