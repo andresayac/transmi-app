@@ -54,7 +54,7 @@ export function speak(text: string) {
 /** The tag matches the server's push for the same alert (see lib/tripAlerts.ts), so only one shows. */
 export async function notify(title: string, body: string, tag = 'transmi-trip') {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-    const options: NotificationOptions = { body, tag, icon: '/icon-192.png', badge: '/icon-192.png' };
+    const options = { body, tag, icon: '/icon-192.png', badge: '/badge-96.png', data: { url: '/viaje' } } as NotificationOptions;
     try {
         const reg = await navigator.serviceWorker?.getRegistration();
         if (reg) {

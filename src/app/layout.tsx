@@ -5,7 +5,8 @@ import BottomNav from '@/components/layout/BottomNav';
 import SideRail from '@/components/layout/SideRail';
 import ThemeSync, { themeBootScript } from '@/components/layout/ThemeSync';
 import { ToastProvider } from '@/components/ui/Toast';
-import ServiceWorkerRegistration from '@/components/pwa/ServiceWorkerRegistration';
+import AppUpdates from '@/components/pwa/AppUpdates';
+import OfflineNotice from '@/components/pwa/OfflineNotice';
 
 const barlow = Barlow({
   subsets: ['latin'],
@@ -55,7 +56,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
       <body className="font-sans antialiased">
-        <ServiceWorkerRegistration />
         <ThemeSync />
         <ToastProvider>
           <SideRail />
@@ -63,6 +63,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </div>
           <BottomNav />
+          <OfflineNotice />
+          <AppUpdates />
         </ToastProvider>
       </body>
     </html>

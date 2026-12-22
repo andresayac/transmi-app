@@ -6,6 +6,7 @@ import type { Itinerary, PlanPlace } from '@/types/transit';
 import { createMap, isDarkPreset, lightPresetFor, loadMapbox, removeLayers, setMapLight } from '@/lib/mapbox';
 import { visibleOnMap } from '@/lib/color';
 import { useAppStore, useHydrated } from '@/stores/app';
+import { useOnline } from '@/hooks/useOnline';
 import { useDataSaver } from '@/lib/dataSaver';
 import RouteSketch from './RouteSketch';
 import { cn } from '@/lib/utils';
@@ -255,13 +256,19 @@ function LiveMap({ itinerary, from, to, rider = null, follow = false, onUserMove
 /**
  * The itinerary map. Under data saver it starts as a sketch drawn from the
  * itinerary itself, which downloads nothing, and loads the real map on request.
+ * Opened without connection it's the sketch too, until there is one.
  */
 export default function ItineraryMap(props: ItineraryMapProps) {
     const hydrated = useHydrated();
     const saving = useDataSaver();
+    const online = useOnline();
     const [wantMap, setWantMap] = useState(false);
+    // A map already open keeps the streets it downloaded: losing the signal doesn't take it away
+    const [opened, setOpened] = useState(false);
+    const showMap = opened || (online && (!saving || wantMap));
+    if (hydrated && showMap && !opened) setOpened(true);
     // Wait for saved settings, so a map isn't started only to be swapped for the sketch
     if (!hydrated) return <div className={cn('relative w-full h-full bg-secondary', props.className)} />;
-    if (saving && !wantMap) return <RouteSketch {...props} onShowMap={() => setWantMap(true)} />;
+    if (!showMap) return <RouteSketch {...props} onShowMap={online ? () => setWantMap(true) : null} />;
     return <LiveMap {...props} />;
 }
