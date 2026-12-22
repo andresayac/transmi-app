@@ -61,7 +61,8 @@ export default function ShareTripSheet({ trip, currentLeg, eta, etaMs, bus, onCl
     }, [shareId]);
 
     const creating = !shareId && !shortFailed;
-    const url = shareId ? shortShareUrl(shareId) : shortFailed ? shareUrl(packTrip(trip, snapshot())) : '';
+    /** Built on the tap: the long link carries the trip as it is at that moment. */
+    const link = () => (shareId ? shortShareUrl(shareId) : shortFailed ? shareUrl(packTrip(trip, snapshot())) : '');
 
     const message = riding
         ? `Voy en la ${leg.line!.code} hacia ${leg.line!.longName || leg.line!.name}. Llego a ${destination}${etaText ? ` aprox. a las ${etaText}` : ''}. ${bus ? 'Sigue mi bus en vivo' : 'Sigue mi viaje'}:`
@@ -82,6 +83,7 @@ export default function ShareTripSheet({ trip, currentLeg, eta, etaMs, bus, onCl
     };
 
     const share = async () => {
+        const url = link();
         if (!url) return;
         remember();
         try {
@@ -97,6 +99,7 @@ export default function ShareTripSheet({ trip, currentLeg, eta, etaMs, bus, onCl
     };
 
     const copy = async () => {
+        const url = link();
         if (!url) return;
         remember();
         try {
@@ -164,7 +167,7 @@ export default function ShareTripSheet({ trip, currentLeg, eta, etaMs, bus, onCl
                 <p className="mt-4 rounded-xl bg-secondary px-3.5 py-3 text-14 leading-snug">
                     {message}{' '}
                     <span className="text-muted-foreground break-all">
-                        {creating ? 'creando enlace…' : shareId ? url.replace(/^https?:\/\//, '') : `${typeof window !== 'undefined' ? window.location.host : ''}/sigue#…`}
+                        {creating ? 'creando enlace…' : shareId ? shortShareUrl(shareId).replace(/^https?:\/\//, '') : `${window.location.host}/sigue#…`}
                     </span>
                 </p>
 

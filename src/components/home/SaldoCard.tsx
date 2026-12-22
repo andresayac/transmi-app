@@ -42,6 +42,17 @@ function coverageText(estimate: BalanceEstimate, trips: number): string {
     return `Tras ${n === 1 ? 'un viaje' : `${n} viajes`} desde la consulta quedarían unos ${cop(estimate.value)}: ${coverage}.`;
 }
 
+/** The first point (nearest first) open right now, and until when. */
+function firstOpen(points: ServicePoint[] | undefined, clock: number) {
+    if (!points?.length || !clock) return null;
+    const now = bogotaNow(new Date(clock));
+    for (const point of points) {
+        const state = openingState(point.hours, now);
+        if (state.open) return { point, closesAt: state.closesAt! };
+    }
+    return null;
+}
+
 /** Minutes after midnight (may pass 24 h) → "9:00 pm". */
 const clockText = (min: number) => formatTime(new Date(2000, 0, 1, Math.floor(min / 60) % 24, min % 60));
 
@@ -100,16 +111,7 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
     const { data: nearby } = useLiveData<{ points: ServicePoint[] }>(
         low && near ? `/api/puntos?tipo=recarga&lat=${near.lat.toFixed(3)}&lng=${near.lng.toFixed(3)}&limit=10` : null,
     );
-    const clock = useClock();
-    const openPoint = useMemo(() => {
-        if (!nearby?.points?.length || !clock) return null;
-        const now = bogotaNow(new Date(clock));
-        for (const point of nearby.points) {
-            const state = openingState(point.hours, now);
-            if (state.open) return { point, closesAt: state.closesAt! };
-        }
-        return null;
-    }, [nearby, clock]);
+    const openPoint = firstOpen(nearby?.points, useClock());
 
     return (
         <section aria-label="Saldo TuLlave" className="relative overflow-hidden rounded-2xl bg-[#0a0a0a] text-white p-5 ring-1 ring-white/10">

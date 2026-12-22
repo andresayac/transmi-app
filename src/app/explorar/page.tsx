@@ -89,6 +89,46 @@ function ListSkeleton() {
     );
 }
 
+const fetchTroncales = () => transmilenioApi.getTroncales();
+const fetchZonas = () => transmilenioApi.getZonas();
+
+/** A list loaded the first time its tab is open. After a failure it can be asked for again. */
+function useTabList<T>(open: boolean, fetchList: () => Promise<T[]>) {
+    const [list, setList] = useState<T[]>([]);
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    const needed = open && list.length === 0;
+
+    useEffect(() => {
+        if (!needed) return;
+        let cancelled = false;
+        fetchList().then(
+            (value) => {
+                if (cancelled) return;
+                setList(value);
+                setFailed(value.length === 0);
+            },
+            () => { if (!cancelled) setFailed(true); },
+        );
+        return () => { cancelled = true; };
+    }, [needed, attempt, fetchList]);
+
+    const retry = () => {
+        setFailed(false);
+        setAttempt((n) => n + 1);
+    };
+    return { list, loading: needed && !failed, failed: needed && failed, retry };
+}
+
+function ListError({ text, onRetry }: { text: string; onRetry: () => void }) {
+    return (
+        <div className="py-10 text-center">
+            <p className="text-14 text-muted-foreground">{text}</p>
+            <button type="button" onClick={onRetry} className="mt-3 h-10 px-4 rounded-full border border-border text-14 font-semibold hover:bg-accent active:scale-95 transition">Reintentar</button>
+        </div>
+    );
+}
+
 function ExplorarContent() {
     const router = useRouter();
     const params = useSearchParams();
@@ -100,9 +140,9 @@ function ExplorarContent() {
     const [tab, setTab] = useState<Tab>(TABS.some((t) => t.key === initialTab) ? initialTab : 'rutas');
     const [drill, setDrill] = useState<Drill>({ type: 'list' });
 
-    const [troncales, setTroncales] = useState<Troncal[]>([]);
+    const troncales = useTabList<Troncal>(tab === 'troncales', fetchTroncales);
+    const zonas = useTabList<ZonaOperacional>(tab === 'zonas', fetchZonas);
     const [estaciones, setEstaciones] = useState<Estacion[]>([]);
-    const [zonas, setZonas] = useState<ZonaOperacional[]>([]);
     const [paradas, setParadas] = useState<Parada[]>([]);
     const [rutas, setRutas] = useState<RouteSearchResult[]>([]);
     const [loading, setLoading] = useState(false);
@@ -146,10 +186,6 @@ function ExplorarContent() {
         setLoading(false);
     }, [toast]);
 
-    useEffect(() => {
-        if (tab === 'troncales' && troncales.length === 0) load(() => transmilenioApi.getTroncales(), setTroncales, 'No se pudieron cargar las troncales');
-        if (tab === 'zonas' && zonas.length === 0) load(() => transmilenioApi.getZonas(), setZonas, 'No se pudieron cargar las zonas');
-    }, [tab, troncales.length, zonas.length, load]);
 
     const openTroncal = (troncal: Troncal) => {
         setDrill({ type: 'estaciones', troncal });
@@ -337,9 +373,9 @@ function ExplorarContent() {
 
                 {/* ── Troncales ─────────────────────── */}
                 {drill.type === 'list' && tab === 'troncales' && (
-                    loading && !troncales.length ? <ListSkeleton /> : (
+                    troncales.failed ? <ListError text="No pudimos cargar las troncales." onRetry={troncales.retry} /> : troncales.loading ? <ListSkeleton /> : (
                         <div className="grid grid-cols-3 gap-2.5 pt-1">
-                            {troncales.map((t) => (
+                            {troncales.list.map((t) => (
                                 <button
                                     key={t.id}
                                     onClick={() => openTroncal(t)}
@@ -369,9 +405,9 @@ function ExplorarContent() {
 
                 {/* ── Zonas ─────────────────────────── */}
                 {drill.type === 'list' && tab === 'zonas' && (
-                    loading && !zonas.length ? <ListSkeleton /> : (
+                    zonas.failed ? <ListError text="No pudimos cargar las zonas." onRetry={zonas.retry} /> : zonas.loading ? <ListSkeleton /> : (
                         <div>
-                            {zonas.map((z) => (
+                            {zonas.list.map((z) => (
                                 <button key={z.id} onClick={() => openZona(z)} className="w-full flex items-center justify-between py-3.5 border-b border-border last:border-0 text-left hover:bg-accent/40 active:bg-accent transition">
                                     <span className="font-signage text-19 font-semibold">{z.nombre}</span>
                                     <span className="text-13 text-muted-foreground tabular">{z.cantiad} rutas</span>

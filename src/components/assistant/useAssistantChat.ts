@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useHydrated } from '@/stores/app';
 import type { AssistantContext, AssistantEvent, AssistantPart, ChatTurn, UiMessage } from './types';
 
 const STORAGE_KEY = 'transmi-assistant-chat';
@@ -74,11 +75,14 @@ export function useAssistantChat(getContext: () => AssistantContext) {
         messagesRef.current = messages;
     }, [messages]);
 
-    useEffect(() => {
-        setMessages(loadSaved());
+    // The saved conversation joins the first render after hydration (the server renders an empty one)
+    const hydrated = useHydrated();
+    if (hydrated && !restored) {
         setRestored(true);
-        return () => controller.current?.abort();
-    }, []);
+        setMessages(loadSaved());
+    }
+
+    useEffect(() => () => controller.current?.abort(), []);
 
     useEffect(() => {
         if (!restored) return;
