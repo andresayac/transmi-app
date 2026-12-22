@@ -71,7 +71,7 @@ export default function RoutineCard({ here }: Props) {
         firstRide ? `/api/stations/nearby?lat=${firstRide.from.lat.toFixed(5)}&lng=${firstRide.from.lng.toFixed(5)}&limit=1` : null,
     );
     const boardingStop = nearby?.stations?.[0] && nearby.stations[0].distanceM < 250 ? nearby.stations[0] : null;
-    const { data: arrivals } = useLiveData<ArrivalsResponse>(boardingStop ? `/api/llegadas?paradero=${encodeURIComponent(boardingStop.codigo)}` : null, 30000);
+    const { data: arrivals } = useLiveData<ArrivalsResponse>(boardingStop ? `/api/llegadas?paradero=${encodeURIComponent(boardingStop.codigo)}` : null, 30000, { live: true });
     // Same route code can run both ways (e.g. 8 → Terminal / 8 → Guatoque): match the direction too
     const nextBus = useMemo(() => {
         const line = firstRide?.line;

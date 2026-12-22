@@ -11,7 +11,9 @@ import { useAppStore, useHydrated } from '@/stores/app';
 import { shareRoute } from '@/utils/share';
 import { colorForRouteCode } from '@/lib/color';
 import { isActiveNow, operatesToday } from '@/lib/schedule';
-import type { RouteDetailNormalized } from '@/types/transit';
+import { liveBusesText } from '@/lib/liveReading';
+import { useClock } from '@/components/plan/useClock';
+import type { LiveBus, RouteDetailNormalized } from '@/types/transit';
 import { cn } from '@/lib/utils';
 import type { MapRoute, StoredMultiRoute } from './types';
 import { useRouteLayers, fitRoutes } from './useRouteLayers';
@@ -32,6 +34,7 @@ interface Props {
 type Selection = { routeKey: string; stopIndex: number } | null;
 
 const SNAPS = [176, 0.52, 0.9];
+const NO_BUSES: LiveBus[] = [];
 
 function toMapRoute(r: StoredMultiRoute, multi: boolean): MapRoute {
     const own = colorForRouteCode(r.codigo, r.originalColor);
@@ -122,16 +125,21 @@ export default function RoutesMode({ map, ready, darkPreset, multi, initial }: P
             .map((r) => ({ key: r.key, codigo: r.codigo, nombre: r.nombre })),
         [routes],
     );
-    const { byRoute } = useLiveBuses(liveRequests);
+    const byRoute = useLiveBuses(liveRequests);
+    const now = useClock();
+    const busesOf = (key: string) => byRoute[key]?.buses ?? NO_BUSES;
+    /** "7 buses en vivo", or null for a route nobody is asking about (hidden, or not running today) */
+    const liveText = (key: string) => (liveRequests.some((r) => r.key === key) ? liveBusesText(byRoute[key], now) : null);
 
     const groups: BusGroup[] = useMemo(
         () => routes
             .filter((r) => r.visible)
-            .map((r) => ({ key: r.key, color: r.color, routeCode: r.codigo, buses: byRoute[r.key] || [] })),
+            .map((r) => ({ key: r.key, color: r.color, routeCode: r.codigo, buses: byRoute[r.key]?.buses ?? NO_BUSES })),
         [routes, byRoute],
     );
     const { focusBus } = useBusMarkers(map, groups);
     const totalBuses = groups.reduce((s, g) => s + g.buses.length, 0);
+    const failing = liveRequests.filter((r) => byRoute[r.key]?.failing && !busesOf(r.key).length).length;
 
     const flyToStop = useCallback((routeKey: string, index: number) => {
         const stop = routes.find((r) => r.key === routeKey)?.detail?.stops[index];
@@ -171,7 +179,8 @@ export default function RoutesMode({ map, ready, darkPreset, multi, initial }: P
         if (!route) return null;
         const isFav = hydrated && favorites.some((f) => f.id === route.id);
         const active = route.detail ? isActiveNow(route.detail.schedules) : null;
-        const buses = byRoute[route.key] || [];
+        const buses = busesOf(route.key);
+        const live = liveText(route.key);
 
         const toggleFav = () => {
             if (isFav) {
@@ -204,7 +213,7 @@ export default function RoutesMode({ map, ready, darkPreset, multi, initial }: P
                                         {active === true && <><span className="live-dot" /> Operando ahora</>}
                                         {active === false && <>Fuera de horario</>}
                                         {active === null && route.status === 'ready' && <>Sin horario publicado</>}
-                                        {route.status === 'ready' && <span className="tabular">· {buses.length} {buses.length === 1 ? 'bus' : 'buses'} en vivo</span>}
+                                        {route.status === 'ready' && live && <span className="tabular truncate">· {live}</span>}
                                     </p>
                                 </div>
                                 <button onClick={toggleFav} onPointerDown={(e) => e.stopPropagation()} className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-accent active:scale-90 transition" aria-label={isFav ? 'Quitar de guardados' : 'Guardar ruta'} aria-pressed={isFav}>
@@ -221,6 +230,7 @@ export default function RoutesMode({ map, ready, darkPreset, multi, initial }: P
                     <div className="px-4 pb-8 pt-1">
                         {route.status === 'loading' && <DiagramSkeleton />}
                         {route.status === 'error' && <LoadError onRetry={retry} />}
+                        {failing > 0 && tab === 'recorrido' && <LiveProblem />}
                         {route.status === 'ready' && tab === 'recorrido' && (
                             <RouteDiagram
                                 route={route}
@@ -297,6 +307,7 @@ export default function RoutesMode({ map, ready, darkPreset, multi, initial }: P
                         <p className="text-13 text-muted-foreground tabular">
                             {visibleCount} visibles · {totalBuses} {totalBuses === 1 ? 'bus' : 'buses'} en vivo · toca una ruta para ver su recorrido
                         </p>
+                        {failing > 0 && <p className="mt-0.5 text-13 text-muted-foreground">{failing === 1 ? 'Una ruta está' : `${failing} rutas están`} sin datos en vivo por ahora. Seguimos intentando.</p>}
                     </div>
                 }
             >
@@ -304,7 +315,8 @@ export default function RoutesMode({ map, ready, darkPreset, multi, initial }: P
                     {failedAll && <LoadError onRetry={retry} />}
                     {routes.map((r) => {
                         const isOpen = focusedKey === r.key;
-                        const buses = byRoute[r.key] || [];
+                        const buses = busesOf(r.key);
+                        const live = liveText(r.key);
                         const active = r.detail ? isActiveNow(r.detail.schedules) : null;
                         return (
                             <div key={r.key} className={cn('rounded-2xl transition', isOpen && 'bg-secondary/60')}>
@@ -321,7 +333,7 @@ export default function RoutesMode({ map, ready, darkPreset, multi, initial }: P
                                             <span className="block text-12 text-muted-foreground tabular">
                                                 {r.status === 'loading' && 'Cargando…'}
                                                 {r.status === 'error' && 'No se pudo cargar'}
-                                                {r.status === 'ready' && `${r.detail?.stops.length ?? 0} paradas · ${buses.length} en vivo${active === false ? ' · fuera de horario' : ''}`}
+                                                {r.status === 'ready' && [`${r.detail?.stops.length ?? 0} paradas`, live, active === false ? 'fuera de horario' : ''].filter(Boolean).join(' · ')}
                                             </span>
                                         </span>
                                         <ChevronDown className={cn('w-4 h-4 text-muted-foreground transition-transform shrink-0', isOpen && 'rotate-180')} />
@@ -353,6 +365,15 @@ export default function RoutesMode({ map, ready, darkPreset, multi, initial }: P
                 </div>
             </BottomSheet>
         </>
+    );
+}
+
+/** The map without buses because they couldn't be read, not because there are none. */
+function LiveProblem() {
+    return (
+        <p role="status" className="mb-3 rounded-xl bg-secondary px-3.5 py-2.5 text-13 leading-snug">
+            TransMilenio no está entregando la posición de los buses. Puede haber buses aunque no los veas: seguimos intentando.
+        </p>
     );
 }
 

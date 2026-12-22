@@ -18,7 +18,7 @@ interface Props {
 /** Next buses of this route at the selected stop, refreshed every 30 s. */
 export default function StopEtaPanel({ route, stop, onClose }: Props) {
     const url = `/api/eta?estacion=${encodeURIComponent(stop.code)}&ruta=${encodeURIComponent(route.codigo)}&idRuta=${encodeURIComponent(route.id)}&nombre=${encodeURIComponent(route.nombre)}`;
-    const { data, error, loading, refresh } = useLiveData<{ etas: StopEta[] }>(url, 30000);
+    const { data, error, loading, refresh } = useLiveData<{ etas: StopEta[] }>(url, 30000, { live: true });
     const etas = (data?.etas || []).slice(0, 4);
     const planHref = `/planear?toLat=${stop.lat}&toLng=${stop.lng}&toName=${encodeURIComponent(stop.name)}`;
 
@@ -43,7 +43,7 @@ export default function StopEtaPanel({ route, stop, onClose }: Props) {
             </div>
 
             <div className="mt-3 space-y-2">
-                {loading && !data && [0, 1].map((i) => <div key={i} className="h-12 rounded-xl bg-secondary animate-pulse" />)}
+                {loading && !data && !error && [0, 1].map((i) => <div key={i} className="h-12 rounded-xl bg-secondary animate-pulse" />)}
                 {error && !data && <p className="text-13 text-muted-foreground">No pudimos leer los tiempos de llegada. Toca actualizar para reintentar.</p>}
                 {data && etas.length === 0 && (
                     <p className="text-13 text-muted-foreground">No hay buses de la {route.codigo} acercándose a esta parada ahora mismo.</p>

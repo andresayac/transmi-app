@@ -21,7 +21,7 @@ export default function NextDepartureHint({ leg, className }: { leg: PlanLeg; cl
     );
     const station = nearby?.stations?.[0];
     const usable = station && station.distanceM <= 250 ? station : null;
-    const { data } = useLiveData<ArrivalsResponse>(usable ? `/api/llegadas?paradero=${encodeURIComponent(usable.codigo)}` : null, 30000);
+    const { data } = useLiveData<ArrivalsResponse>(usable ? `/api/llegadas?paradero=${encodeURIComponent(usable.codigo)}` : null, 30000, { live: true });
 
     const match = data ? nextArrivalFor(data.arrivals, code, leg.line?.longName || leg.line?.name || '') : null;
     if (!match || match.minutes === null) return null;

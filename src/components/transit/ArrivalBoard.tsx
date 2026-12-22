@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useLiveData } from '@/hooks/useLiveData';
+import { bogotaClock } from '@/lib/schedule';
 import type { Arrival, ArrivalsResponse } from '@/types/transit';
 import RouteBadge from './RouteBadge';
 import FlapText from './FlapText';
@@ -36,6 +37,7 @@ export default function ArrivalBoard({ paradero, title, limit = 6, className, on
     const { data, error, loading, refresh, updatedAt } = useLiveData<ArrivalsResponse>(
         paradero ? `/api/llegadas?paradero=${encodeURIComponent(paradero)}` : null,
         30000,
+        { live: true },
     );
 
     const rows = useMemo(() => {
@@ -66,13 +68,13 @@ export default function ArrivalBoard({ paradero, title, limit = 6, className, on
                         aria-label="Actualizar llegadas"
                     >
                         <RefreshCw className={cn('w-3 h-3', loading && 'animate-spin')} />
-                        {updatedAt ? new Date(updatedAt).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }) : ''}
+                        {data && updatedAt ? bogotaClock(updatedAt) : ''}
                     </button>
                 </div>
             )}
 
             <div className="divide-y divide-white/[0.07]">
-                {loading && !data && Array.from({ length: Math.min(3, limit) }).map((_, i) => (
+                {loading && !data && !error && Array.from({ length: Math.min(3, limit) }).map((_, i) => (
                     <div key={i} className="flex items-center gap-3 px-4 py-3">
                         <div className="h-6 w-10 rounded-md bg-white/10 animate-pulse" />
                         <div className="h-3 flex-1 rounded bg-white/10 animate-pulse" />
@@ -80,13 +82,13 @@ export default function ArrivalBoard({ paradero, title, limit = 6, className, on
                     </div>
                 ))}
 
-                {!loading && !error && data && rows.length === 0 && (
+                {data && rows.length === 0 && (
                     <p className="px-4 py-5 text-13 text-white/50">No hay buses próximos reportados en este momento.</p>
                 )}
 
                 {error && !data && (
-                    <p className="px-4 py-5 text-13 text-white/60">
-                        No pudimos leer las llegadas. <button onClick={refresh} className="underline underline-offset-2">Reintentar</button>
+                    <p className="px-4 py-5 text-13 text-white/70">
+                        No pudimos leer las llegadas, así que no sabemos qué buses vienen. <button onClick={refresh} className="font-semibold text-white underline underline-offset-2">Reintentar</button>
                     </p>
                 )}
 
