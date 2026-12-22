@@ -606,14 +606,17 @@ body {
   display: none;
 }
 
-/* Mapbox overrides — only canvas sizing, no position overrides */
+/* Map overrides (mapbox-gl, and MapLibre when it takes over) — only canvas sizing, no position overrides */
 .mapboxgl-canvas-container,
-.mapboxgl-canvas {
+.mapboxgl-canvas,
+.maplibregl-canvas-container,
+.maplibregl-canvas {
   width: 100% !important;
   height: 100% !important;
 }
 
-.mapboxgl-popup-content {
+.mapboxgl-popup-content,
+.maplibregl-popup-content {
   border-radius: 14px !important;
   padding: 0 !important;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3) !important;
@@ -622,32 +625,43 @@ body {
   color: var(--popover-foreground);
 }
 
-.mapboxgl-popup-tip {
+.mapboxgl-popup-tip,
+.maplibregl-popup-tip {
   border-top-color: var(--popover) !important;
   border-bottom-color: var(--popover) !important;
 }
 
-.mapboxgl-popup-close-button {
+.mapboxgl-popup-close-button,
+.maplibregl-popup-close-button {
   font-size: 18px !important;
   padding: 4px 8px !important;
   color: var(--muted-foreground) !important;
 }
 
-.mapboxgl-ctrl-group {
+.mapboxgl-ctrl-group,
+.maplibregl-ctrl-group {
   border-radius: 12px !important;
   overflow: hidden;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15) !important;
 }
 
+/* On phones the full-screen map has a sheet over its lower corners: its credits go under the back button */
+.credits-below-back .mapboxgl-ctrl-top-left,
+.credits-below-back .maplibregl-ctrl-top-left {
+  top: calc(env(safe-area-inset-top, 0px) + 58px);
+}
+
 /* Station tooltip — minimal style */
-.station-tooltip .mapboxgl-popup-content {
+.station-tooltip .mapboxgl-popup-content,
+.station-tooltip .maplibregl-popup-content {
   background: transparent !important;
   box-shadow: none !important;
   border: none !important;
   padding: 0 !important;
 }
 
-.station-tooltip .mapboxgl-popup-tip {
+.station-tooltip .mapboxgl-popup-tip,
+.station-tooltip .maplibregl-popup-tip {
   display: none !important;
 }
 

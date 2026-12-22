@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { GeoJSONSource, Map as MapboxMap, MapMouseEvent, Popup } from 'mapbox-gl';
-import { loadMapbox, mapFont, removeLayers } from '@/lib/mapbox';
+import { clusterZoom, loadMapLibrary, mapFont, removeLayers } from '@/lib/mapbox';
 import type { StationMapEntry } from '@/types/station';
 import { tooltipContent } from './mapDom';
 import { firstFeature, pointCoords } from './mapFeature';
@@ -150,10 +150,9 @@ export function useStationsLayer(
             const f = firstFeature(e);
             const clusterId = Number(f?.properties?.cluster_id);
             if (!f || !Number.isFinite(clusterId)) return;
-            (map.getSource(SRC) as GeoJSONSource).getClusterExpansionZoom(clusterId, (err, zoom) => {
-                if (err || zoom == null) return;
-                map.easeTo({ center: e.lngLat, zoom: zoom + 0.3, duration: 600 });
-            });
+            clusterZoom(map, SRC, clusterId)
+                .then((zoom) => map.easeTo({ center: e.lngLat, zoom: zoom + 0.3, duration: 600 }))
+                .catch(() => { /* the cluster changed meanwhile */ });
         };
         const onStation = (e: MapMouseEvent) => {
             const id = String(firstFeature(e)?.properties?.id ?? '');
@@ -166,10 +165,10 @@ export function useStationsLayer(
             const coords = pointCoords(f);
             if (!f || f.properties?.cluster || !coords) return;
             const name = String(f.properties?.nombre ?? '');
-            loadMapbox().then((mapboxgl) => {
+            loadMapLibrary().then((library) => {
                 if (cancelled) return;
                 popup?.remove();
-                popup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'station-tooltip' })
+                popup = new library.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'station-tooltip' })
                     .setLngLat(coords)
                     .setDOMContent(tooltipContent(name))
                     .addTo(map);

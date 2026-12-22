@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { GeoJSONSource, Map as MapboxMap, MapMouseEvent } from 'mapbox-gl';
+import type { Map as MapboxMap, MapMouseEvent } from 'mapbox-gl';
 import { api } from '@/lib/api';
-import { loadMapbox, mapFont, removeLayers } from '@/lib/mapbox';
+import { clusterZoom, loadMapLibrary, mapFont, removeLayers } from '@/lib/mapbox';
 import type { ServiceLayerKind, ServiceLayers } from './types';
 import { pointPopupContent } from './mapDom';
 import { firstFeature, pointCoords } from './mapFeature';
@@ -85,16 +85,16 @@ export function usePointsLayer(map: MapboxMap | null, ready: boolean, layers: Se
                     const onCluster = (e: MapMouseEvent) => {
                         const id = Number(firstFeature(e)?.properties?.cluster_id);
                         if (!Number.isFinite(id)) return;
-                        (map.getSource(src) as GeoJSONSource).getClusterExpansionZoom(id, (err, zoom) => {
-                            if (!err && zoom != null) map.easeTo({ center: e.lngLat, zoom: zoom + 0.3, duration: 600 });
-                        });
+                        clusterZoom(map, src, id)
+                            .then((zoom) => map.easeTo({ center: e.lngLat, zoom: zoom + 0.3, duration: 600 }))
+                            .catch(() => { /* the cluster changed meanwhile */ });
                     };
                     const onPoint = (e: MapMouseEvent) => {
                         const f = firstFeature(e);
                         const coords = pointCoords(f);
                         if (!f || !coords) return;
-                        loadMapbox().then((mapboxgl) => {
-                            new mapboxgl.Popup({ offset: 12, maxWidth: '260px' })
+                        loadMapLibrary().then((library) => {
+                            new library.Popup({ offset: 12, maxWidth: '260px' })
                                 .setLngLat(coords)
                                 .setDOMContent(pointPopupContent((f.properties || {}) as Record<string, string>, LABEL[kind]))
                                 .addTo(map);

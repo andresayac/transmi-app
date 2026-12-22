@@ -49,6 +49,6 @@ function BaseMap({ focus }: { focus: PlanPlace | null }) {
         map.flyTo({ center: [lng, lat], zoom: 14, duration: 1200 });
     }, [map, ready, lat, lng]);
 
-    // Inline position: mapbox-gl.css sets .mapboxgl-map { position: relative }
+    // Inline position: the map libraries' CSS sets position: relative on it
     return <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} className="bg-secondary" aria-label="Mapa" role="img" />;
 }

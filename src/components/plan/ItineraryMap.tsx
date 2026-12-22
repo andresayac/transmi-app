@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { Map as MapboxMap, Marker } from 'mapbox-gl';
+import type { Marker } from 'mapbox-gl';
 import type { Itinerary, PlanPlace } from '@/types/transit';
-import { createMap, isDarkPreset, lightPresetFor, loadMapbox, removeLayers, setMapLight } from '@/lib/mapbox';
+import { isDarkPreset, lightPresetFor, loadMapLibrary, removeLayers } from '@/lib/mapbox';
+import { useMapInstance } from '@/components/mapa/useMapInstance';
 import { visibleOnMap } from '@/lib/color';
 import { useAppStore, useHydrated } from '@/stores/app';
 import { useOnline } from '@/hooks/useOnline';
@@ -62,13 +63,11 @@ function riderEl(): HTMLElement {
  * rides as solid lines in their own color with a dark casing.
  */
 function LiveMap({ itinerary, from, to, rider = null, follow = false, onUserMove, recenterKey = 0, padding, className }: ItineraryMapProps) {
-    const containerRef = useRef<HTMLDivElement>(null);
-    const mapRef = useRef<MapboxMap | null>(null);
+    const mapLight = useAppStore((s) => s.settings.mapLight);
+    const { containerRef, map, ready } = useMapInstance({ light: mapLight, pitch: 30 });
     const markersRef = useRef<Marker[]>([]);
     const riderRef = useRef<Marker | null>(null);
     const userMoveRef = useRef(onUserMove);
-    const [ready, setReady] = useState(false);
-    const mapLight = useAppStore((s) => s.settings.mapLight);
     const dark = isDarkPreset(lightPresetFor(mapLight));
     const pad = padding || { top: 70, bottom: 50, left: 50, right: 50 };
     const padKey = `${pad.top},${pad.bottom},${pad.left},${pad.right}`;
@@ -77,46 +76,19 @@ function LiveMap({ itinerary, from, to, rider = null, follow = false, onUserMove
         userMoveRef.current = onUserMove;
     }, [onUserMove]);
 
-    // Create the map once
     useEffect(() => {
-        let cancelled = false;
-        let map: MapboxMap | null = null;
-        const container = containerRef.current;
-        if (!container) return;
-        createMap({ container, pitch: 30, zoom: 12, light: useAppStore.getState().settings.mapLight }).then((m) => {
-            if (cancelled) {
-                m.remove();
-                return;
-            }
-            map = m;
-            mapRef.current = m;
-            m.on('dragstart', () => userMoveRef.current?.());
-            m.once('load', () => {
-                if (!cancelled) setReady(true);
-            });
-            const observer = new ResizeObserver(() => m.resize());
-            observer.observe(container);
-            m.once('remove', () => observer.disconnect());
-        });
+        if (!map) return;
+        map.on('dragstart', () => userMoveRef.current?.());
         return () => {
-            cancelled = true;
             markersRef.current.forEach((mk) => mk.remove());
             markersRef.current = [];
             riderRef.current?.remove();
             riderRef.current = null;
-            map?.remove();
-            mapRef.current = null;
         };
-    }, []);
-
-    // Light preset follows the user's preference
-    useEffect(() => {
-        if (ready && mapRef.current) setMapLight(mapRef.current, mapLight);
-    }, [ready, mapLight]);
+    }, [map]);
 
     // Draw the itinerary
     useEffect(() => {
-        const map = mapRef.current;
         if (!ready || !map) return;
         let cancelled = false;
 
@@ -192,22 +164,21 @@ function LiveMap({ itinerary, from, to, rider = null, follow = false, onUserMove
             },
         });
 
-        loadMapbox().then((mapboxgl) => {
-            if (cancelled || !mapRef.current) return;
+        loadMapLibrary().then((library) => {
+            if (cancelled) return;
             markersRef.current = [
-                new mapboxgl.Marker({ element: endpointEl('from') }).setLngLat([from.lng, from.lat]).addTo(map),
-                new mapboxgl.Marker({ element: endpointEl('to'), anchor: 'bottom-left' }).setLngLat([to.lng, to.lat]).addTo(map),
+                new library.Marker({ element: endpointEl('from') }).setLngLat([from.lng, from.lat]).addTo(map),
+                new library.Marker({ element: endpointEl('to'), anchor: 'bottom-left' }).setLngLat([to.lng, to.lat]).addTo(map),
             ];
         });
 
         return () => {
             cancelled = true;
         };
-    }, [ready, itinerary, from, to, dark]);
+    }, [map, ready, itinerary, from, to, dark]);
 
     // Frame the route (or the rider when following)
     useEffect(() => {
-        const map = mapRef.current;
         if (!ready || !map) return;
         const [top, bottom, left, right] = padKey.split(',').map(Number);
         if (follow && rider) {
@@ -217,24 +188,23 @@ function LiveMap({ itinerary, from, to, rider = null, follow = false, onUserMove
         }
         // rider is intentionally read only when re-centering or toggling follow
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ready, itinerary, recenterKey, follow, padKey]);
+    }, [map, ready, itinerary, recenterKey, follow, padKey]);
 
     // Rider marker + following
     const riderLat = rider?.lat;
     const riderLng = rider?.lng;
     const riderHeading = rider?.heading ?? null;
     useEffect(() => {
-        const map = mapRef.current;
         if (!ready || !map || riderLat === undefined || riderLng === undefined) {
             riderRef.current?.remove();
             riderRef.current = null;
             return;
         }
         let cancelled = false;
-        loadMapbox().then((mapboxgl) => {
-            if (cancelled || !mapRef.current) return;
+        loadMapLibrary().then((library) => {
+            if (cancelled) return;
             if (!riderRef.current) {
-                riderRef.current = new mapboxgl.Marker({ element: riderEl() }).setLngLat([riderLng, riderLat]).addTo(map);
+                riderRef.current = new library.Marker({ element: riderEl() }).setLngLat([riderLng, riderLat]).addTo(map);
             } else {
                 riderRef.current.setLngLat([riderLng, riderLat]);
             }
@@ -248,7 +218,7 @@ function LiveMap({ itinerary, from, to, rider = null, follow = false, onUserMove
         return () => {
             cancelled = true;
         };
-    }, [ready, riderLat, riderLng, riderHeading, follow]);
+    }, [map, ready, riderLat, riderLng, riderHeading, follow]);
 
     return <div ref={containerRef} className={cn('relative w-full h-full bg-secondary', className)} aria-label="Mapa del recorrido" role="img" />;
 }
