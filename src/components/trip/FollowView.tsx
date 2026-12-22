@@ -12,11 +12,10 @@ import { useLiveData } from '@/hooks/useLiveData';
 import { decodePolyline, minutesAfter, plannedLegAt, toItinerary, type ShareState, type SharedTrip } from '@/lib/tripShare';
 import { haversine, projectOnPath, type LngLat } from '@/lib/geo';
 import { atClock, bogotaClock } from '@/lib/schedule';
+import { TRIP_MAX_MS } from '@/lib/trip';
 import type { LiveBus } from '@/types/transit';
 import { cn } from '@/lib/utils';
 
-/** Links stop being "live" after this long */
-const EXPIRES_MS = 6 * 60 * 60 * 1000;
 /** Without news from the sender's phone for this long, fall back to the plan's timing */
 const STALE_MS = 3 * 60 * 1000;
 
@@ -51,7 +50,7 @@ export default function FollowView({ trip, state = null }: { trip: SharedTrip; s
     const { itinerary, from, to } = useMemo(() => toItinerary(trip), [trip]);
     const legs = trip.legs;
     const lastLeg = legs.length - 1;
-    const expired = !!now && now - trip.sh * 1000 > EXPIRES_MS;
+    const expired = !!now && now - trip.sh * 1000 > TRIP_MAX_MS;
     const ended = !!state?.ended;
     const stale = !!state && !ended && !!now && now - state.at > STALE_MS;
 

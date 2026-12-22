@@ -4,6 +4,7 @@ import { promises as fs } from 'node:fs';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod/v4';
 import type { LatLng } from '@/lib/geo';
+import { TRIP_MAX_MS } from '@/lib/trip';
 import type { AlertTrip } from '@/lib/tripAlerts';
 import type { LiveBus } from '@/types/transit';
 import { getLiveBuses } from '../transit';
@@ -14,10 +15,9 @@ import { isPushEndpoint, sendPush, type PushTarget } from './push';
 /**
  * Trips the server watches for "Avisos con TransMi cerrada" (see lib/tripAlerts.ts).
  * One JSON file per trip in DATA_DIR/avisos, cached in memory, deleted when the
- * trip ends or after LIVE_MS. A loop checks the riders' buses every CHECK_EVERY_MS.
+ * trip ends or after TRIP_MAX_MS. A loop checks the riders' buses every CHECK_EVERY_MS.
  */
 
-const LIVE_MS = 6 * 60 * 60 * 1000;
 const CHECK_EVERY_MS = 12000;
 const SWEEP_EVERY_MS = 60 * 60 * 1000;
 const MAX_WATCHES = 2000;
@@ -103,7 +103,7 @@ function loadAll(): Promise<void> {
         const now = Date.now();
         await Promise.all(names.filter((n) => n.endsWith('.json')).map(async (name) => {
             const w = await readJson<Watch>(dataPath('avisos', name));
-            if (w?.id && !watches.has(w.id) && now - w.createdAt < LIVE_MS) watches.set(w.id, w);
+            if (w?.id && !watches.has(w.id) && now - w.createdAt < TRIP_MAX_MS) watches.set(w.id, w);
         }));
     })();
     return g.__tripAlertsLoaded;
@@ -173,7 +173,7 @@ async function check() {
         };
 
         for (const watch of [...watches.values()]) {
-            if (now - watch.createdAt > LIVE_MS) {
+            if (now - watch.createdAt > TRIP_MAX_MS) {
                 await remove(watch.id);
                 continue;
             }
@@ -198,7 +198,7 @@ async function check() {
 
         if (now - (g.__tripAlertsSwept ?? 0) > SWEEP_EVERY_MS) {
             g.__tripAlertsSwept = now;
-            await removeOld(folder(), LIVE_MS, now);
+            await removeOld(folder(), TRIP_MAX_MS, now);
         }
     } catch (err) {
         console.error('[avisos] falló la revisión de viajes', err instanceof Error ? err.message : err);

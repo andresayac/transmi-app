@@ -3,6 +3,7 @@ import 'server-only';
 import { promises as fs } from 'node:fs';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod/v4';
+import { TRIP_MAX_MS } from '@/lib/trip';
 import { withoutOrigin, type ShareState, type ShareUpdate, type SharedTrip } from '@/lib/tripShare';
 import { dataPath, readJson, removeOld, writeJson } from './dataDir';
 
@@ -15,8 +16,6 @@ import { dataPath, readJson, removeOld, writeJson } from './dataDir';
  */
 
 const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
-/** A live trip can't be updated after this long (matches the follower's 6 h window) */
-const LIVE_MS = 6 * 60 * 60 * 1000;
 const MIN_UPDATE_MS = 3000;
 const SWEEP_EVERY_MS = 60 * 60 * 1000;
 
@@ -136,7 +135,7 @@ export async function updateSharedTrip(id: string, update: ShareUpdate): Promise
     const given = Buffer.from(hashKey(update.key), 'hex');
     if (!timingSafeEqual(given, Buffer.from(record.keyHash, 'hex'))) return 'forbidden';
     const now = Date.now();
-    if (record.state.ended || now - record.createdAt > LIVE_MS) return 'closed';
+    if (record.state.ended || now - record.createdAt > TRIP_MAX_MS) return 'closed';
 
     const prev = record.state;
     const leg = Math.min(update.leg, record.trip.legs.length - 1);

@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Itinerary, PlanPlace } from '@/types/transit';
 import type { ShareHandle } from '@/lib/tripShare';
+import { isTripOpen } from '@/lib/trip';
 import { DEFAULT_TTS_VOICE } from '@/lib/voices';
 
 export interface FavoriteRoute {
@@ -224,7 +225,16 @@ export const useAppStore = create<AppState>()(
             storage: createJSONStorage(() => localStorage),
             skipHydration: true,
             merge: (persisted, current) => {
-                if (persisted) return { ...current, ...(persisted as Partial<AppState>), settings: { ...current.settings, ...((persisted as Partial<AppState>).settings || {}) } };
+                if (persisted) {
+                    const saved = persisted as Partial<AppState>;
+                    return {
+                        ...current,
+                        ...saved,
+                        // Without this, a trip nobody ended would still be "en curso" the next day
+                        activeTrip: saved.activeTrip && isTripOpen(saved.activeTrip.startedAt) ? saved.activeTrip : null,
+                        settings: { ...current.settings, ...(saved.settings || {}) },
+                    };
+                }
                 // First run on v3: bring over data saved by the previous version
                 const legacyDark = typeof window !== 'undefined' ? localStorage.getItem('darkMode') : null;
                 return {
@@ -239,11 +249,20 @@ export const useAppStore = create<AppState>()(
     ),
 );
 
-// Keep open tabs in sync: when another tab saves, reload that data here, so this
-// tab's older in-memory state can't overwrite it on its next save.
+/** A trip nobody ended: closed without counting it as finished. */
+export function closeForgottenTrip() {
+    const { activeTrip, endTrip } = useAppStore.getState();
+    if (activeTrip && !isTripOpen(activeTrip.startedAt)) endTrip(false);
+}
+
 if (typeof window !== 'undefined') {
+    // Keep open tabs in sync: when another tab saves, reload that data here, so this
+    // tab's older in-memory state can't overwrite it on its next save.
     window.addEventListener('storage', (event) => {
         if (event.key === STORAGE_KEY && event.newValue && useAppStore.persist.hasHydrated()) void useAppStore.persist.rehydrate();
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) closeForgottenTrip();
     });
 }
 
