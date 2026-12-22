@@ -206,8 +206,8 @@ export default function RoutesMode({ map, ready, darkPreset, multi, initial }: P
                                 <RouteBadge code={route.codigo} color={route.originalColor} size="lg" inactive={active === false} />
                                 <div className="flex-1 min-w-0">
                                     <h2 className="font-signage text-22 font-bold leading-tight truncate">{route.detail?.name || route.nombre}</h2>
-                                    <p className="flex items-center gap-1.5 text-13 text-muted-foreground">
-                                        {active === true && <><span className="live-dot" /> Operando ahora</>}
+                                    <p className="flex items-center gap-1.5 text-13 text-muted-foreground whitespace-nowrap">
+                                        {active === true && <><span className="live-dot shrink-0" /> Operando ahora</>}
                                         {active === false && <>Fuera de horario</>}
                                         {active === null && route.status === 'ready' && <>Sin horario publicado</>}
                                         {route.status === 'ready' && live && <span className="tabular truncate">· {live}</span>}
