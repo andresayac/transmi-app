@@ -340,6 +340,7 @@ pnpm test                    # pruebas de la lógica (Vitest)
 |---|---|---|
 | `NEXT_PUBLIC_MAPBOX_TOKEN` | ✅ Sí | Token de [Mapbox](https://account.mapbox.com/access-tokens/) para el mapa |
 | `BUS_API_TOKEN` | ❌ Opcional | Token del proxy (`x-auth-token`) para los datos en vivo |
+| `TM_DEVICE_UUID` | ✅ Para datos en vivo | `uuid` de una instalación de TransMiApp. Si el servicio no lo acepta, los datos en vivo responden 403 |
 | `PROXY_BASE` | ❌ Opcional | Proxy para la API en vivo cuando se despliega fuera de Colombia |
 | `AI_BASE_URL` | ❌ Opcional | Host de una API compatible (p. ej. `https://api.groq.com/openai/v1`, `https://api.xiaomimimo.com/v1`) |
 | `AI_API_KEY` | ❌ Opcional | Clave de ese proveedor (vacía para servidores locales como Ollama) |
@@ -358,7 +359,7 @@ Para verificar la conexión y que el modelo llame herramientas: `GET /api/asiste
 Las rutas que consultan datos en vivo (`/api/live`, `/api/llegadas`, `/api/eta`, `/api/puntos`, `/api/saldo`…) usan `PROXY_BASE` si está definido:
 
 ```
-PROXY_BASE?url=https://tmsa-transmiapp-shvpc.uc.r.appspot.com/endpoint
+PROXY_BASE?url=https://transmi-app.transmilenio.gov.co/endpoint
 ```
 
 El planeador (`/api/plan`) siempre llama directo: el servicio de planeación rechaza las solicitudes que llegan por el proxy.

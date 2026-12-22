@@ -3,12 +3,12 @@ import 'server-only';
 /**
  * Single place for the upstream TransMilenio services the official app uses:
  *  - loader:  api.buscador-rutas.transmilenio.gov.co (catalog: routes, stations, schedules)
- *  - bodega:  tmsa-transmiapp (live buses, ETAs, arrivals, card balance, recharge points)
+ *  - bodega:  transmi-app.transmilenio.gov.co (live buses, ETAs, arrivals, card balance, recharge points)
  *  - planner: planeador.transmilenio.gov.co (OpenTripPlanner)
  */
 
 const LOADER_BASE = 'https://api.buscador-rutas.transmilenio.gov.co/loader.php';
-const BODEGA_BASE = 'https://tmsa-transmiapp-shvpc.uc.r.appspot.com';
+const BODEGA_BASE = 'https://transmi-app.transmilenio.gov.co';
 const PLANNER_BASE = 'https://planeador.transmilenio.gov.co/otp/routers/default/plan2';
 
 const PROXY_BASE = process.env.PROXY_BASE || '';
@@ -17,6 +17,10 @@ const BUS_API_TOKEN = process.env.BUS_API_TOKEN || '';
 const APP_ID = '9a2c3b48f0c24ae9bfba38e94f27c3ea';
 const DEVICE_UUID = '951d0eaf-daaf-464f-8baf-1d00fe09a01b';
 const APP_VERSION = '2.7.6';
+
+// The live service answers 403 to installation ids it doesn't accept, so this one is configurable
+const BODEGA_DEVICE_UUID = process.env.TM_DEVICE_UUID || DEVICE_UUID;
+const BODEGA_APP_VERSION = '2.9.13';
 
 const LOADER_HEADERS: Record<string, string> = {
     'Host': 'api.buscador-rutas.transmilenio.gov.co',
@@ -30,11 +34,11 @@ const LOADER_HEADERS: Record<string, string> = {
 
 const BODEGA_HEADERS: Record<string, string> = {
     'Content-Type': 'application/json; charset=UTF-8',
-    'Host': 'tmsa-transmiapp-shvpc.uc.r.appspot.com',
+    'Host': 'transmi-app.transmilenio.gov.co',
     'Appid': APP_ID,
     'User-Agent': 'okhttp/4.12.0',
-    'uuid': DEVICE_UUID,
-    'version': APP_VERSION,
+    'uuid': BODEGA_DEVICE_UUID,
+    'version': BODEGA_APP_VERSION,
     'x-auth-token': BUS_API_TOKEN,
 };
 
