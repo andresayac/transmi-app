@@ -145,13 +145,14 @@ function Planner() {
         }
         fetch(`/api/plan?${params.toString()}`, { signal: ctrl.signal })
             .then(async (r) => {
-                const json = await r.json();
-                if (!r.ok) throw new Error(json?.error || 'plan');
+                const json = await r.json().catch(() => null);
+                if (!r.ok || !json) throw new Error(json?.error || 'No pudimos planear el viaje. Intenta de nuevo en un momento.');
                 setResults({ key: searchKey, data: json as PlanResponse, at: Date.now() });
             })
             .catch((err) => {
                 if ((err as Error).name === 'AbortError') return;
-                setResults({ key: searchKey, error: 'No pudimos planear el viaje. Revisa tu conexión e intenta de nuevo.' });
+                // fetch only fails by itself (TypeError) when TransMi can't be reached
+                setResults({ key: searchKey, error: err instanceof TypeError ? 'No pudimos planear el viaje. Revisa tu conexión e intenta de nuevo.' : (err as Error).message });
             });
 
         // Keep the URL shareable and back/forward friendly

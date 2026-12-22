@@ -5,7 +5,7 @@ import { createMcpServer } from './mcp';
 import { createTools } from './assistant/tools';
 import type { AssistantCard, AssistantEvent } from '@/components/assistant/types';
 import type { Itinerary } from '@/types/transit';
-import { planTrip } from '@/lib/server/transit';
+import { getCardBalance, planTrip } from '@/lib/server/transit';
 import { getSharedTrip } from '@/lib/server/sharedTrips';
 
 const CARD = '1234567890123456';
@@ -146,6 +146,19 @@ describe('MCP server', () => {
         expect(body).toMatchObject({ saldo_cop: 5000, alcanza_para_viajes: 1, tarifa_cop: 3550 });
         expect(body.ultima_transaccion).toMatch(/^5\/11\/2026 8:30/); // 13:30 UTC is 8:30 in Bogotá
         expect(body.nota).toContain('puntos_recarga_cercanos');
+    });
+
+    it('turns down a tool past its limit, saying why, and leaves the others working', async () => {
+        const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+        await createMcpServer('https://transmi.example', (tool) => (tool === 'consultar_saldo' ? 'Intenta de nuevo en 4 min.' : null)).connect(serverSide);
+        const client = new Client({ name: 'test', version: '1.0.0' });
+        await client.connect(clientSide);
+        vi.mocked(getCardBalance).mockClear();
+        const refused = await client.callTool({ name: 'consultar_saldo', arguments: { numero_tarjeta: CARD } });
+        expect(refused.isError).toBe(true);
+        expect(textOf(refused)).toBe('Intenta de nuevo en 4 min.');
+        expect(getCardBalance).not.toHaveBeenCalled();
+        expect((await client.callTool({ name: 'planear_viaje', arguments: trip })).isError).toBeFalsy();
     });
 
     it('asks to check the number when the card cannot be read', async () => {

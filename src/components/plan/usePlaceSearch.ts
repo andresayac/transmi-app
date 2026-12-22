@@ -27,12 +27,12 @@ export function usePlaceSearch(query: string, near?: { lat: number; lng: number 
             }
             try {
                 const res = await fetch(`/api/geocode?${params.toString()}`, { signal: ctrl.signal });
-                const json = await res.json();
-                if (!res.ok) throw new Error(json?.error || 'Sin conexión');
+                const json = await res.json().catch(() => null);
+                if (!res.ok || !json) throw new Error(json?.error || 'No pudimos buscar lugares. Intenta de nuevo en un momento.');
                 setResult({ query: q, places: json.places || [], error: null });
             } catch (err) {
                 if ((err as Error).name === 'AbortError') return;
-                setResult({ query: q, places: [], error: 'No pudimos buscar lugares. Revisa tu conexión.' });
+                setResult({ query: q, places: [], error: err instanceof TypeError ? 'No pudimos buscar lugares. Revisa tu conexión.' : (err as Error).message });
             }
         }, 250);
         return () => {

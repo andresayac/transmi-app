@@ -90,12 +90,16 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
             const data = await transmilenioApi.consultarSaldo(num);
             const first: SaldoEntry | undefined = Array.isArray(data) ? data[0] : data;
             const value = parseInt(first?.saldo_tarjeta || '');
-            if (!first || Number.isNaN(value)) throw new Error('sin saldo');
-            setEntry(first);
-            setCard(num, value);
-            setEditing(false);
-        } catch {
-            setError('No encontramos esa tarjeta. Revisa el número impreso al respaldo.');
+            if (!first || Number.isNaN(value)) {
+                setError('No encontramos esa tarjeta. Revisa el número impreso al respaldo.');
+            } else {
+                setEntry(first);
+                setCard(num, value);
+                setEditing(false);
+            }
+        } catch (err) {
+            // fetch only fails by itself (TypeError) when TransMi can't be reached
+            setError(err instanceof TypeError ? 'Sin conexión. Revisa tu internet e intenta de nuevo.' : (err as Error).message);
         }
         setLoading(false);
     };

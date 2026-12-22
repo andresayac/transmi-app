@@ -430,7 +430,7 @@ interface RawBalance {
 
 /** Balance of a TuLlave card, or null when the number isn't a card TransMilenio knows. */
 export async function getCardBalance(cardNumber: string): Promise<{ value: number; kind: string; lastTransaction: string } | null> {
-    const data = await bodega<RawBalance[] | RawBalance | null>('lectura_tarjeta', { method: 'POST', body: { numero_tarjeta: cardNumber, consultar: 'true' } });
+    const data = await bodega<RawBalance[] | RawBalance | null>('lectura_tarjeta', { method: 'POST', body: { numero_tarjeta: cardNumber, consultar: 'true' }, whenEmpty: null });
     const first = Array.isArray(data) ? data[0] : data;
     const value = parseInt(first?.saldo_tarjeta || '');
     return first && !Number.isNaN(value) ? { value, kind: first.tipo || '', lastTransaction: first.ultima_transaccion || '' } : null;

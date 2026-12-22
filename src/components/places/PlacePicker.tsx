@@ -54,8 +54,8 @@ export default function PlacePicker({ onPick, onCancel, placeholder = 'Busca una
             const { latitude: lat, longitude: lng } = pos.coords;
             try {
                 const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
-                const place = await res.json();
-                onPick({ ...place, lat, lng });
+                if (!res.ok) throw new Error(String(res.status));
+                onPick({ ...(await res.json()), lat, lng });
             } catch {
                 onPick({ name: 'Mi ubicación', lat, lng, kind: 'map' });
             }

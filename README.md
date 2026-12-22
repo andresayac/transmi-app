@@ -237,9 +237,10 @@ La pantalla **`/conectar`** (enlazada desde Guardados y el asistente) explica lo
 
 ## 🔒 Privacidad y decisiones de diseño
 
-- **Se sigue al bus, no al teléfono.** Para *Sigue mi viaje* y los avisos con la app cerrada, el teléfono solo informa en qué tramo y en qué bus vas; la posición que ven los demás es la del bus, con los datos en vivo de TransMilenio.
+- **Se sigue al bus, no al teléfono.** Para *Sigue mi viaje* y los avisos con la app cerrada, el teléfono solo informa en qué tramo y en qué bus vas; la posición que ven los demás es la del bus, con los datos en vivo de TransMilenio. El enlace tampoco dice de dónde saliste: solo lleva lo que falta del viaje.
 - **La rutina se calcula en el teléfono.** "Tu rutina" adivina a dónde vas con tus viajes terminados y tu Casa/Trabajo, sin enviar tu historial a ningún servidor.
-- **Lo que guarda el servidor dura poco.** Los viajes compartidos se borran a los 3 días, y crear enlaces o avisos tiene un límite de solicitudes por dirección IP.
+- **Lo que guarda el servidor dura poco.** Los viajes compartidos se borran a los 3 días, y los avisos al terminar el viaje.
+- **Hay límites por dirección IP** (cada 10 minutos) donde una persona o un script podrían gastar los créditos de la IA, probar números de tarjeta o llenar el disco: 30 preguntas al asistente, 20 consultas de saldo, 150 frases de voz, 300 viajes planeados y 30 enlaces o avisos. El servidor MCP admite 600 solicitudes, y 30 saldos.
 - **El asistente no se sale del tema**, y las herramientas MCP son de solo lectura y no conocen la ubicación de quien pregunta.
 
 ---
@@ -349,6 +350,7 @@ pnpm test                    # pruebas de la lógica (Vitest)
 | `AI_REASONING_EFFORT` · `AI_MAX_TOKENS` | ❌ Opcional | Parámetros estándar, solo se envían si los defines |
 | `NEXT_PUBLIC_MAP_PROVIDER` | ❌ Opcional | `mapbox` o `openfreemap`. Sin definir: Mapbox, con cambio automático a OpenFreeMap si Mapbox rechaza las teselas |
 | `DATA_DIR` | ❌ Opcional | Carpeta de los viajes compartidos y de los avisos (por defecto `./.data`) |
+| `TRUSTED_PROXIES` | ❌ Opcional | Proxies con IP pública delante de la app, para reconocer la IP de cada persona en los límites de solicitudes. Por defecto `1`; con Cloudflare delante de nginx, `2` |
 | `VAPID_PUBLIC_KEY` · `VAPID_PRIVATE_KEY` | ❌ Opcional | Llaves de las notificaciones push. Sin definir, se generan solas la primera vez y se guardan en `DATA_DIR/vapid.json` |
 | `VAPID_SUBJECT` | ❌ Opcional | Contacto para los servicios push (`mailto:…` o `https://…`). Por defecto, la dirección https del sitio |
 

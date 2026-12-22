@@ -2,11 +2,16 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod/v4';
 import { hasCredentials, mapAssistantError, MAX_TURNS, runAssistant } from '@/lib/server/assistant/run';
 import { describeEndpoints, probeEndpoints } from '@/lib/server/assistant/probe';
+import { rateLimit, tooMany } from '@/lib/server/rateLimit';
 import type { AssistantEvent } from '@/components/assistant/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
+
+// Every question spends the AI provider's credits, and so does each check
+const questionLimit = rateLimit('asistente', 30);
+const checkLimit = rateLimit('asistente-probar', 5);
 
 const placeSchema = z.object({
     name: z.string().max(200),
@@ -39,6 +44,8 @@ export async function GET(request: Request) {
     if (new URL(request.url).searchParams.get('probar') !== '1') {
         return NextResponse.json({ configured: true, endpoints });
     }
+    const wait = checkLimit(request);
+    if (wait) return tooMany('Ya probaste el asistente varias veces.', wait);
     const checks = await probeEndpoints();
     return NextResponse.json({ configured: true, ok: checks.some((c) => c.reachable && c.toolCalls), checks });
 }
@@ -48,6 +55,8 @@ export async function POST(request: Request) {
     if (!hasCredentials()) {
         return NextResponse.json({ error: 'assistant_not_configured' }, { status: 503 });
     }
+    const wait = questionLimit(request);
+    if (wait) return tooMany('Hiciste muchas preguntas seguidas.', wait);
 
     const parsed = bodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {

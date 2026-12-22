@@ -226,8 +226,9 @@ class TransMilenioService {
             body: JSON.stringify({ numero_tarjeta: numeroTarjeta }),
         });
 
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-        return response.json();
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(data?.error || 'No pudimos consultar el saldo. Intenta de nuevo en un momento.');
+        return data;
     }
 
     // ─── Route Catalog (bulk load) ────────────────────────
