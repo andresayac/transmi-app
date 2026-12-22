@@ -5,7 +5,7 @@ import { BusFront, Check, Copy, Loader2, Share2, ShieldCheck, X } from 'lucide-r
 import type { ActiveTrip } from '@/stores/app';
 import { useAppStore } from '@/stores/app';
 import { buildSharedTrip, packTrip, shareUrl, shortShareUrl, type ShareSnapshot } from '@/lib/tripShare';
-import { formatTime } from '@/lib/schedule';
+import { atClock, bogotaClock } from '@/lib/schedule';
 import RouteBadge from '@/components/transit/RouteBadge';
 import { stopLabel } from '@/components/plan/utils';
 import type { MyBus } from './useMyBus';
@@ -14,8 +14,7 @@ import { reportShare } from './useShareRelay';
 interface ShareTripSheetProps {
     trip: ActiveTrip;
     currentLeg: number;
-    /** Arrival for display (Bogotá wall clock) and as an instant (epoch ms) */
-    eta: Date | null;
+    /** Expected arrival, epoch ms */
     etaMs: number | null;
     bus: MyBus | null;
     onClose: () => void;
@@ -27,7 +26,7 @@ interface ShareTripSheetProps {
  * created as soon as the sheet opens, so sharing happens right on the tap
  * (iOS only allows the share sheet during the tap itself).
  */
-export default function ShareTripSheet({ trip, currentLeg, eta, etaMs, bus, onClose }: ShareTripSheetProps) {
+export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, onClose }: ShareTripSheetProps) {
     const shareName = useAppStore((s) => s.settings.shareName);
     const updateSettings = useAppStore((s) => s.updateSettings);
     const setTripShare = useAppStore((s) => s.setTripShare);
@@ -39,7 +38,7 @@ export default function ShareTripSheet({ trip, currentLeg, eta, etaMs, bus, onCl
     const leg = trip.itinerary.legs[currentLeg];
     const riding = leg?.mode === 'TRANSIT' && leg.line;
     const destination = stopLabel(trip.to.name).station;
-    const etaText = eta ? formatTime(eta) : null;
+    const etaText = etaMs ? atClock(bogotaClock(etaMs)) : null;
     const snapshot = (): ShareSnapshot => ({ currentLeg, etaMs: etaMs ?? Date.now(), bus: riding ? bus?.label : null, by: name });
 
     // Create the short link once per trip; sharing again reuses it
@@ -65,8 +64,8 @@ export default function ShareTripSheet({ trip, currentLeg, eta, etaMs, bus, onCl
     const link = () => (shareId ? shortShareUrl(shareId) : shortFailed ? shareUrl(packTrip(trip, snapshot())) : '');
 
     const message = riding
-        ? `Voy en la ${leg.line!.code} hacia ${leg.line!.longName || leg.line!.name}. Llego a ${destination}${etaText ? ` aprox. a las ${etaText}` : ''}. ${bus ? 'Sigue mi bus en vivo' : 'Sigue mi viaje'}:`
-        : `Voy en camino a ${destination}${etaText ? `, llego aprox. a las ${etaText}` : ''}. Sigue mi viaje:`;
+        ? `Voy en la ${leg.line!.code} hacia ${leg.line!.longName || leg.line!.name}. Llego a ${destination}${etaText ? ` aprox. ${etaText}` : ''}. ${bus ? 'Sigue mi bus en vivo' : 'Sigue mi viaje'}:`
+        : `Voy en camino a ${destination}${etaText ? `, llego aprox. ${etaText}` : ''}. Sigue mi viaje:`;
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

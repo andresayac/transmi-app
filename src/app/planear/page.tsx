@@ -24,7 +24,12 @@ interface Results {
     key: string;
     data?: PlanResponse;
     error?: string;
+    /** When these options were asked for (epoch ms) */
+    at?: number;
 }
+
+/** Coming back to the app after this long, the buses in the options have probably left */
+const OLD_PLAN_MS = 2 * 60 * 1000;
 
 function initialDeparture(q: URLSearchParams): Departure {
     const date = q.get('date') || '';
@@ -142,7 +147,7 @@ function Planner() {
             .then(async (r) => {
                 const json = await r.json();
                 if (!r.ok) throw new Error(json?.error || 'plan');
-                setResults({ key: searchKey, data: json as PlanResponse });
+                setResults({ key: searchKey, data: json as PlanResponse, at: Date.now() });
             })
             .catch((err) => {
                 if ((err as Error).name === 'AbortError') return;
@@ -167,6 +172,17 @@ function Planner() {
     const live = departure.mode === 'now';
     const selectedId = q.get('it');
     const selected = selectedId ? itineraries.find((i) => i.id === selectedId) || null : null;
+
+    // Options carry real departure times: ask again on return, unless one is open or there's no connection
+    const plannedAt = live && !selectedId ? current?.at : undefined;
+    useEffect(() => {
+        if (!plannedAt) return;
+        const onVisible = () => {
+            if (!document.hidden && navigator.onLine && Date.now() - plannedAt > OLD_PLAN_MS) setNonce((n) => n + 1);
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => document.removeEventListener('visibilitychange', onVisible);
+    }, [plannedAt]);
 
     // Computers: the map beside the list shows the open option, else the one pointed at, else the first
     const desktop = useIsDesktop();

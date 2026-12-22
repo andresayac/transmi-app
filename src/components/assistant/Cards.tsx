@@ -27,27 +27,20 @@ import SegmentBar from '@/components/transit/SegmentBar';
 import RouteBadge from '@/components/transit/RouteBadge';
 import ArrivalBoard from '@/components/transit/ArrivalBoard';
 import NextDepartureHint from '@/components/plan/NextDepartureHint';
-import { stopLabel, transferText } from '@/components/plan/utils';
+import { useClock } from '@/components/plan/useClock';
+import { leavesIn, plannerUrl, stopLabel, TAG_LABELS, transferText, tripTimes, ymd } from '@/components/plan/utils';
 import { formatDistance } from '@/lib/geo';
-import { addMinutes, bogotaNow, CONVENTION_LABELS, formatClock, formatTime } from '@/lib/schedule';
+import { bogotaNow, CONVENTION_LABELS, formatClock, serviceDay } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
-
-const TAG_LABEL: Record<string, string> = {
-    fastest: 'Más rápida',
-    'fewest-transfers': 'Menos transbordos',
-    'least-walking': 'Menos caminata',
-};
 
 const shell = 'rounded-2xl border border-border bg-card overflow-hidden';
 
-function planHref(from: PlanPlace | null, to: PlanPlace) {
-    const q = new URLSearchParams({ toLat: String(to.lat), toLng: String(to.lng), toName: to.name });
-    if (from) {
-        q.set('fromLat', String(from.lat));
-        q.set('fromLng', String(from.lng));
-        q.set('fromName', from.name);
-    }
-    return `/planear?${q.toString()}`;
+/** "mié 23 dic" when the trip isn't today, so its times aren't taken for today's. */
+function otherDay(departsAt: number | undefined, now: number): string | null {
+    if (!departsAt || !now) return null;
+    const day = bogotaNow(new Date(departsAt));
+    if (ymd(day) === ymd(bogotaNow(new Date(now)))) return null;
+    return day.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[.,]| de(?= )/g, '');
 }
 
 /**
@@ -59,11 +52,16 @@ function ItinerariesCard({ card }: { card: Extract<AssistantCard, { kind: 'itine
     const [selected, setSelected] = useState(0);
     const options = card.itineraries;
     const it = options[Math.min(selected, options.length - 1)];
+    const now = useClock();
     if (!it) return null;
 
     const rides = it.legs.filter((l) => l.mode === 'TRANSIT');
-    const now = new Date();
     const transfers = Math.max(0, rides.length - 1);
+    const times = tripTimes(it);
+    const day = otherDay(it.departsAt, now);
+    // The conversation stays on screen: an hour later these buses are gone
+    const wait = leavesIn(it, now);
+    const gone = wait !== null && wait < -1;
 
     const start = () => {
         const store = useAppStore.getState();
@@ -85,15 +83,18 @@ function ItinerariesCard({ card }: { card: Extract<AssistantCard, { kind: 'itine
                     <p className="font-signage tabular text-40 font-bold leading-none">
                         {it.durationMin}<span className="ml-1 text-20 font-semibold text-muted-foreground">min</span>
                     </p>
-                    <p className="pb-0.5 text-right text-13 tabular text-muted-foreground">
-                        {formatTime(now)} → <span className="font-semibold text-foreground">{formatTime(addMinutes(now, it.durationMin))}</span>
-                    </p>
+                    {times && (
+                        <p className="pb-0.5 text-right text-13 tabular text-muted-foreground">
+                            {day && <span className="block">{day}</span>}
+                            {times.departs} → <span className="font-semibold text-foreground">{times.arrives}</span>
+                        </p>
+                    )}
                 </div>
                 {it.tags.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                         {it.tags.map((t) => (
                             <span key={t} className={cn('rounded-full px-2 py-0.5 text-11 font-semibold', t === 'fastest' ? 'bg-foreground text-background' : 'bg-secondary text-secondary-foreground')}>
-                                {TAG_LABEL[t] || t}
+                                {TAG_LABELS[t] || t}
                             </span>
                         ))}
                     </div>
@@ -124,7 +125,9 @@ function ItinerariesCard({ card }: { card: Extract<AssistantCard, { kind: 'itine
                     <span className="inline-flex items-center gap-1"><Footprints className="h-3.5 w-3.5" />{formatDistance(it.walkMeters)} a pie</span>
                     <span className="inline-flex items-center gap-1"><Repeat className="h-3.5 w-3.5" />{transferText(transfers)}</span>
                 </div>
-                {rides[0] && <NextDepartureHint leg={rides[0]} className="mt-2" />}
+                {gone ? (
+                    <p className="mt-2 text-13 text-muted-foreground">Estos buses ya salieron. Toca “Ver detalles” para ver los próximos.</p>
+                ) : rides[0] && !card.when && <NextDepartureHint leg={rides[0]} className="mt-2" />}
 
                 <div className="mt-4 flex gap-2">
                     <button
@@ -136,7 +139,7 @@ function ItinerariesCard({ card }: { card: Extract<AssistantCard, { kind: 'itine
                         Iniciar viaje
                     </button>
                     <Link
-                        href={planHref(card.from, card.to)}
+                        href={plannerUrl(card.from, card.to, gone ? {} : card.when)}
                         className="inline-flex h-11 items-center justify-center rounded-full border border-border px-4 text-14 font-semibold hover:bg-accent"
                     >
                         Ver detalles
@@ -212,7 +215,7 @@ function RouteCard({ card }: { card: Extract<AssistantCard, { kind: 'route' }> }
 }
 
 function todayHours(p: ServicePoint): string {
-    const day = bogotaNow().getDay();
+    const day = serviceDay(bogotaNow());
     const raw = day === 0 ? p.hours.hol : day === 6 ? p.hours.sat : p.hours.wk;
     return raw?.trim() || '';
 }
@@ -249,7 +252,7 @@ function PlacesCard({ card }: { card: Extract<AssistantCard, { kind: 'places' }>
                                 {hours && <p className="text-12 text-muted-foreground">Hoy: {hours}</p>}
                             </div>
                             <Link
-                                href={planHref(null, { name: p.name, lat: p.lat, lng: p.lng })}
+                                href={plannerUrl(null, { name: p.name, lat: p.lat, lng: p.lng })}
                                 className="shrink-0 rounded-full border border-border px-3 py-1.5 text-12 font-semibold hover:bg-accent"
                             >
                                 Ir hasta aquí

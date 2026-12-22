@@ -3,10 +3,10 @@
 import { ChevronRight, Footprints, Repeat } from 'lucide-react';
 import type { Itinerary } from '@/types/transit';
 import SegmentBar from '@/components/transit/SegmentBar';
-import { addMinutes, formatTime } from '@/lib/schedule';
 import { formatDistance } from '@/lib/geo';
 import NextDepartureHint from './NextDepartureHint';
-import { TAG_LABELS, transferCount, transferText } from './utils';
+import { useClock } from './useClock';
+import { leavesIn, TAG_LABELS, transferCount, transferText, tripTimes } from './utils';
 import { cn } from '@/lib/utils';
 
 interface ItineraryCardProps {
@@ -24,6 +24,9 @@ interface ItineraryCardProps {
 export default function ItineraryCard({ itinerary, departAt, live, onSelect, onPreview, onMap = false }: ItineraryCardProps) {
     const firstRide = itinerary.legs.find((l) => l.mode === 'TRANSIT');
     const transfers = transferCount(itinerary);
+    const times = tripTimes(itinerary, departAt);
+    const wait = leavesIn(itinerary, useClock());
+    const gone = live && wait !== null && wait < -1;
 
     return (
         <button
@@ -33,17 +36,22 @@ export default function ItineraryCard({ itinerary, departAt, live, onSelect, onP
             onFocus={onPreview}
             aria-current={onMap || undefined}
             className={cn('route-card w-full text-left rounded-2xl border border-border bg-card p-4 hover:border-foreground/30 focus-visible:border-foreground', onMap && 'border-foreground hover:border-foreground')}
-            aria-label={`Opción de ${itinerary.durationMin} minutos, ${transferText(transfers)}`}
+            aria-label={`Opción de ${itinerary.durationMin} minutos${times ? `, sales ${times.departs} y llegas ${times.arrives}` : ''}, ${transferText(transfers)}`}
         >
             <div className="flex items-start justify-between gap-3">
                 <div>
                     <p className="font-signage tabular text-34 font-bold leading-none text-foreground">
                         {itinerary.durationMin}<span className="text-20 font-semibold ml-1">min</span>
                     </p>
-                    {departAt && (
-                        <p className="mt-1 text-13 text-muted-foreground tabular">
-                            {formatTime(departAt)} → {formatTime(addMinutes(departAt, itinerary.durationMin))}
+                    {times && (
+                        <p className={cn('mt-1.5 text-14 tabular', gone && 'line-through opacity-60')}>
+                            {times.departs} → <span className="font-semibold">{times.arrives}</span>
                         </p>
+                    )}
+                    {gone ? (
+                        <p className="mt-0.5 text-13 text-muted-foreground">Ya salió: actualiza las opciones</p>
+                    ) : live && wait !== null && wait >= 5 && (
+                        <p className="mt-0.5 text-13 text-muted-foreground">Sales en {wait} min</p>
                     )}
                 </div>
                 <div className="flex flex-wrap justify-end gap-1.5 max-w-[55%]">
@@ -63,7 +71,7 @@ export default function ItineraryCard({ itinerary, departAt, live, onSelect, onP
                 <ChevronRight className="w-4 h-4 ml-auto" />
             </div>
 
-            {live && firstRide && <NextDepartureHint leg={firstRide} className="mt-2.5" />}
+            {live && !gone && firstRide && <NextDepartureHint leg={firstRide} className="mt-2.5" />}
         </button>
     );
 }

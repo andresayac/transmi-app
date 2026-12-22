@@ -7,7 +7,7 @@ import { ArrowLeft, Bell, BellRing, Footprints, LocateFixed, MapPin, Share2, Sma
 import { ActiveTrip, useAppStore, useHydrated } from '@/stores/app';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { useToast } from '@/components/ui/Toast';
-import { addMinutes, bogotaNow, formatTime } from '@/lib/schedule';
+import { atClock, bogotaClock } from '@/lib/schedule';
 import RouteBadge from '@/components/transit/RouteBadge';
 import ItineraryMap from '@/components/plan/ItineraryMap';
 import { useClock } from '@/components/plan/useClock';
@@ -65,9 +65,9 @@ function TripView({ trip, demo, speed, finished, onArrived, onEnd }: TripViewPro
     const leg = legs[track.legIndex] || legs[0];
     const nextLeg = legs[track.legIndex + 1] || null;
     const isLastLeg = track.legIndex === legs.length - 1;
-    const remainingMin = remainingMinutes(model, track);
-    const eta = clock ? addMinutes(bogotaNow(new Date(clock)), remainingMin) : null;
+    const remainingMin = remainingMinutes(model, track, demo ? 0 : clock);
     const etaMs = clock ? clock + remainingMin * 60000 : null;
+    const eta = etaMs ? bogotaClock(etaMs) : null;
     const elapsedFrac = model.totalMin ? Math.min(1, Math.max(0, 1 - remainingMin / model.totalMin)) : 0;
     const hasFix = posKey !== '';
 
@@ -157,7 +157,7 @@ function TripView({ trip, demo, speed, finished, onArrived, onEnd }: TripViewPro
     const share = async () => {
         const text = finished
             ? `Llegué a ${trip.to.name} en TransMilenio.`
-            : `Voy en TransMilenio de ${trip.from.name} a ${trip.to.name}. Llego aprox. a las ${eta ? formatTime(eta) : '—'}.`;
+            : `Voy en TransMilenio de ${trip.from.name} a ${trip.to.name}.${eta ? ` Llego aprox. ${atClock(eta)}.` : ''}`;
         try {
             if (navigator.share) await navigator.share({ title: 'Mi viaje', text });
             else {
@@ -232,7 +232,7 @@ function TripView({ trip, demo, speed, finished, onArrived, onEnd }: TripViewPro
                             <div className="flex items-end justify-between">
                                 <div>
                                     <p className="text-13 text-muted-foreground">Llegada estimada</p>
-                                    <p className="font-signage tabular text-30 font-bold leading-none">{eta ? formatTime(eta) : '—'}</p>
+                                    <p className="font-signage tabular text-30 font-bold leading-none">{eta ?? '—'}</p>
                                 </div>
                                 <p className="font-signage tabular text-30 font-bold leading-none">
                                     {remainingMin}<span className="text-18 font-semibold ml-1">min</span>
@@ -371,7 +371,7 @@ function TripView({ trip, demo, speed, finished, onArrived, onEnd }: TripViewPro
             </div>
 
             {shareOpen && !finished && (
-                <ShareTripSheet trip={trip} currentLeg={track.legIndex} eta={eta} etaMs={etaMs} bus={myBus} onClose={() => setShareOpen(false)} />
+                <ShareTripSheet trip={trip} currentLeg={track.legIndex} etaMs={etaMs} bus={myBus} onClose={() => setShareOpen(false)} />
             )}
         </div>
     );

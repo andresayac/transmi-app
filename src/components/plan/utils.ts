@@ -1,4 +1,5 @@
 import type { Itinerary, ItineraryTag, PlanLeg, PlanPlace } from '@/types/transit';
+import { addMinutes, bogotaClock, formatTime } from '@/lib/schedule';
 
 /**
  * TransMilenio stop names pack the platform into the name: "Flores B - 4 ó 6-T"
@@ -13,7 +14,7 @@ export function stopLabel(raw: string): { station: string; platform: string | nu
 }
 
 export const TAG_LABELS: Record<ItineraryTag, string> = {
-    'fastest': 'Más rápida',
+    'fastest': 'Llega primero',
     'fewest-transfers': 'Menos transbordos',
     'least-walking': 'Menos caminata',
 };
@@ -30,6 +31,21 @@ export function transferText(n: number): string {
 
 export function transitLegs(it: Itinerary): PlanLeg[] {
     return it.legs.filter((l) => l.mode === 'TRANSIT');
+}
+
+/**
+ * When the trip starts and ends, as clock text: the planner's own times, which
+ * include the wait for each bus. `departAt` (a Bogotá wall-clock date) plus the
+ * duration is the fallback for trips saved before those times existed.
+ */
+export function tripTimes(it: Itinerary, departAt: Date | null = null): { departs: string; arrives: string } | null {
+    if (it.departsAt && it.arrivesAt) return { departs: bogotaClock(it.departsAt), arrives: bogotaClock(it.arrivesAt) };
+    return departAt ? { departs: formatTime(departAt), arrives: formatTime(addMinutes(departAt, it.durationMin)) } : null;
+}
+
+/** Minutes until it's time to leave, negative once that moment passed; null when it isn't known. */
+export function leavesIn(it: Itinerary, now: number): number | null {
+    return now && it.departsAt ? Math.round((it.departsAt - now) / 60000) : null;
 }
 
 export interface Departure {

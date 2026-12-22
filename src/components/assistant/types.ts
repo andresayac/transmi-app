@@ -4,7 +4,14 @@ import type { ScheduleEntry } from '@/lib/schedule';
 
 /** Rich, UI-ready results emitted by tools while the assistant works. */
 export type AssistantCard =
-    | { kind: 'itineraries'; from: PlanPlace; to: PlanPlace; itineraries: Itinerary[] }
+    | {
+        kind: 'itineraries';
+        from: PlanPlace;
+        to: PlanPlace;
+        itineraries: Itinerary[];
+        /** Departure the user asked for (yyyy-MM-dd, HH:mm, Bogotá time); missing for "now" */
+        when?: { date: string; time: string };
+    }
     | { kind: 'arrivals'; paradero: string; title: string; /** Route the user asked about, highlighted on the board */ route?: string }
     | {
         kind: 'route';

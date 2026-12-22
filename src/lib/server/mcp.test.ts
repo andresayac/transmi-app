@@ -3,7 +3,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createMcpServer } from './mcp';
 import { createTools } from './assistant/tools';
+import type { AssistantCard, AssistantEvent } from '@/components/assistant/types';
 import type { Itinerary } from '@/types/transit';
+import { planTrip } from '@/lib/server/transit';
 
 const CARD = '1234567890123456';
 
@@ -80,8 +82,8 @@ describe('MCP server', () => {
         expect(app.description).toMatch(/; la app muestra las tarjetas completas\.$/);
     });
 
-    it('links a planned trip to the planner, leaving today at the asked time', async () => {
-        const result = await (await connect()).callTool({ name: 'planear_viaje', arguments: { ...trip, hora_salida: '7:30' } });
+    it('links a planned trip to the planner, leaving at the asked time', async () => {
+        const result = await (await connect()).callTool({ name: 'planear_viaje', arguments: { ...trip, hora_salida: '18:30' } });
         expect(result.isError).toBeFalsy();
         const body = JSON.parse((result.content as { type: string; text: string }[])[0].text);
         expect(body.opciones).toHaveLength(1);
@@ -92,8 +94,40 @@ describe('MCP server', () => {
             toName: 'Unicentro',
             toLat: '4.702400',
             date: '2026-11-05',
-            time: '07:30',
+            time: '18:30',
         });
+    });
+
+    // It's 10:00 on November 5
+    it.each([
+        [{ hora_salida: '7:30' }, { date: '2026-11-06', time: '07:30' }], // already passed: tomorrow
+        [{ hora_salida: '9:40' }, { date: '2026-11-05', time: '09:40' }], // just now
+        [{ hora_salida: '0:15' }, { date: '2026-11-06', time: '00:15' }],
+        [{ fecha: '2026-11-09' }, { date: '2026-11-09', time: '10:00' }], // a day alone keeps the hour
+        [{ hora_salida: '7:30', fecha: '2026-11-09' }, { date: '2026-11-09', time: '07:30' }],
+        [{}, undefined],
+    ])('reads the departure %o as %o, for the planner and for the card', async (asked, when) => {
+        const cards: AssistantCard[] = [];
+        const tools = createTools((e: AssistantEvent) => { if (e.type === 'card') cards.push(e.card); }, {});
+        await tools.find((t) => t.name === 'planear_viaje')!.run({ ...trip, ...asked });
+        expect(vi.mocked(planTrip).mock.lastCall?.[2]).toEqual(when);
+        expect(cards).toHaveLength(1);
+        expect(cards[0]).toMatchObject({ kind: 'itineraries', to: { name: 'Unicentro' } });
+        expect((cards[0] as { when?: unknown }).when).toEqual(when);
+    });
+
+    it('tells the model when to leave and when the trip arrives', async () => {
+        vi.mocked(planTrip).mockResolvedValueOnce([{
+            durationMin: 64, walkMeters: 300, transfers: 0, tags: ['fastest'],
+            departsAt: Date.parse('2026-11-05T10:28:11-05:00'), arrivesAt: Date.parse('2026-11-05T11:32:23-05:00'),
+            legs: [{
+                mode: 'TRANSIT', durationMin: 57, from: { name: 'Marly' }, to: { name: 'Calle 100' }, stops: [], line: { code: 'B72', longName: 'Portal Norte' },
+                startsAt: Date.parse('2026-11-05T10:31:30-05:00'), waitMin: 0,
+            }],
+        } as unknown as Itinerary]);
+        const body = JSON.parse(textOf(await (await connect()).callTool({ name: 'planear_viaje', arguments: trip })));
+        expect(body.opciones[0]).toMatchObject({ sale: '10:28 am', llega: '11:32 am', etiquetas: ['Llega primero'] });
+        expect(body.opciones[0].tramos[0]).toContain('subir en Marly (10:31 am)');
     });
 
     it('rejects places outside Bogotá before calling the planner', async () => {

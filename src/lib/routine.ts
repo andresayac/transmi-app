@@ -1,6 +1,6 @@
 import { haversine } from '@/lib/geo';
 import { serviceDay } from '@/lib/schedule';
-import type { PlanPlace } from '@/types/transit';
+import type { Itinerary, PlanPlace } from '@/types/transit';
 
 /**
  * "Where is this person probably going now?" — guessed on the device from the
@@ -104,4 +104,19 @@ export function suggestRoutine(input: Input): RoutineSuggestion | null {
  */
 export function leaveInMinutes(nextBusMin: number, walkMin: number, bufferMin = 1): number {
     return nextBusMin - walkMin - bufferMin;
+}
+
+/**
+ * When the rider would arrive (epoch ms). With a live bus they can reach: that
+ * bus plus the rest of the plan, transfers and waits included. Without one: the
+ * plan's own arrival, or a trip that starts now if the plan already left.
+ */
+export function arrivalEstimate(it: Itinerary, now: number, bus: { minutes: number; walkMin: number } | null): number {
+    if (bus) {
+        const ride = it.legs.find((l) => l.mode === 'TRANSIT');
+        const afterBoarding = ride?.startsAt && it.arrivesAt ? it.arrivesAt - ride.startsAt : (it.durationMin - bus.walkMin) * 60000;
+        return now + Math.max(bus.minutes, bus.walkMin) * 60000 + afterBoarding;
+    }
+    if (it.arrivesAt && it.departsAt && it.departsAt >= now - 60000) return it.arrivesAt;
+    return now + it.durationMin * 60000;
 }

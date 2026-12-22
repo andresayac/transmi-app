@@ -5,13 +5,13 @@ import { ArrowLeft, Briefcase, Footprints, House, Navigation, Repeat, Share2, St
 import type { Itinerary, PlanPlace } from '@/types/transit';
 import { useAppStore } from '@/stores/app';
 import { useToast } from '@/components/ui/Toast';
-import { addMinutes, formatTime } from '@/lib/schedule';
+import { atClock } from '@/lib/schedule';
 import { formatDistance } from '@/lib/geo';
 import SegmentBar from '@/components/transit/SegmentBar';
 import ItineraryMap from './ItineraryMap';
 import ItineraryTimeline from './ItineraryTimeline';
 import NextDepartureHint from './NextDepartureHint';
-import { plannerUrl, transferCount, transferText } from './utils';
+import { plannerUrl, transferCount, transferText, tripTimes } from './utils';
 import { useIsDesktop } from '@/lib/layout';
 
 interface ItineraryDetailProps {
@@ -33,6 +33,7 @@ export default function ItineraryDetail({ itinerary, from, to, departAt, live, o
     const [saveOpen, setSaveOpen] = useState(false);
     const desktop = useIsDesktop();
     const firstRide = itinerary.legs.find((l) => l.mode === 'TRANSIT');
+    const times = tripTimes(itinerary, departAt);
 
     const share = async () => {
         const url = `${window.location.origin}${plannerUrl(from.kind === 'gps' ? null : from, to)}`;
@@ -87,13 +88,13 @@ export default function ItineraryDetail({ itinerary, from, to, departAt, live, o
                             <p className="font-signage tabular text-40 font-bold leading-none">
                                 {itinerary.durationMin}<span className="text-22 font-semibold ml-1">min</span>
                             </p>
-                            {departAt && (
-                                <p className="mt-1 text-14 text-muted-foreground tabular">
-                                    Llegas a las {formatTime(addMinutes(departAt, itinerary.durationMin))}
+                            {times && (
+                                <p className="mt-1.5 text-15 leading-snug tabular">
+                                    Sales {atClock(times.departs)} y llegas <span className="font-semibold">{atClock(times.arrives)}</span>
                                 </p>
                             )}
                         </div>
-                        <div className="text-right text-13 text-muted-foreground space-y-0.5">
+                        <div className="shrink-0 text-right text-13 text-muted-foreground space-y-0.5">
                             <p className="inline-flex items-center gap-1.5"><Footprints className="w-3.5 h-3.5" />{formatDistance(itinerary.walkMeters)} a pie</p>
                             <p className="flex items-center justify-end gap-1.5"><Repeat className="w-3.5 h-3.5" />{transferText(transferCount(itinerary))}</p>
                         </div>
