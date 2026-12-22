@@ -26,7 +26,3 @@ export async function shareRoute(route: { id: string; nombre: string; codigo: st
         url: `${window.location.origin}/mapa?${params.toString()}`,
     });
 }
-
-export async function shareLink(title: string, text: string, path: string) {
-    return shareOrCopy({ title, text, url: `${window.location.origin}${path}` });
-}

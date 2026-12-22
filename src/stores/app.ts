@@ -278,5 +278,3 @@ export function useHydrated(): boolean {
     }, []);
     return hydrated;
 }
-
-export const THEME_STORAGE_KEY = STORAGE_KEY;

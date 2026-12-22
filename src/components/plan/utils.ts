@@ -1,4 +1,4 @@
-import type { Itinerary, ItineraryTag, PlanLeg, PlanPlace } from '@/types/transit';
+import type { Itinerary, ItineraryTag, PlanPlace } from '@/types/transit';
 import { addMinutes, bogotaClock, formatTime } from '@/lib/schedule';
 
 /**
@@ -27,10 +27,6 @@ export function transferCount(it: Itinerary): number {
 export function transferText(n: number): string {
     if (n === 0) return 'Directo';
     return n === 1 ? '1 transbordo' : `${n} transbordos`;
-}
-
-export function transitLegs(it: Itinerary): PlanLeg[] {
-    return it.legs.filter((l) => l.mode === 'TRANSIT');
 }
 
 /**

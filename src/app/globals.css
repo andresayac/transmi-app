@@ -283,12 +283,6 @@ body {
   transform: scale(0.98);
 }
 
-/* Bottom sheet */
-.bottom-sheet {
-  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-  border-radius: 24px 24px 0 0;
-}
-
 /* Slide up animation */
 @keyframes slideUp {
   from {
@@ -431,18 +425,6 @@ body {
   }
 }
 
-@keyframes toastOut {
-  from {
-    transform: translateY(0);
-    opacity: 1;
-  }
-
-  to {
-    transform: translateY(-100%);
-    opacity: 0;
-  }
-}
-
 @keyframes station-pulse {
   0% {
     transform: scale(1);
@@ -457,10 +439,6 @@ body {
 
 .toast-in {
   animation: toastIn 0.3s ease-out forwards;
-}
-
-.toast-out {
-  animation: toastOut 0.3s ease-in forwards;
 }
 
 /* ── Split-flap board ───────────────────────────────── */

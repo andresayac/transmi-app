@@ -127,11 +127,6 @@ export function fitToBox(coords: LngLat[], width: number, height: number, pad = 
     return ([x, y]) => [offX + (x - minX) * k * scale, offY + (maxY - y) * scale];
 }
 
-/** Linear interpolation between two coordinates. */
-export function lerpLngLat(a: LngLat, b: LngLat, t: number): LngLat {
-    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-}
-
 /**
  * Order unordered stations along their corridor: start at one end of the main
  * axis (principal component), then chain nearest neighbours. Works for straight
