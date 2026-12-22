@@ -1,26 +1,7 @@
-import { NextResponse } from 'next/server';
+import { respond } from '@/lib/server/respond';
+import { getTroncales } from '@/lib/server/transit';
 
-const TM_API_BASE = 'https://api.buscador-rutas.transmilenio.gov.co/loader.php';
-
+// GET /api/troncales — every troncal, with its letter and color
 export async function GET() {
-    const url = `${TM_API_BASE}?lServicio=Rutas&lTipo=api&lFuncion=allTroncales`;
-
-    try {
-        const response = await fetch(url, {
-            headers: {
-                'User-Agent': 'okhttp/4.12.0',
-                'uuid': '951d0eaf-daaf-464f-8baf-1d00fe09a01b',
-                'version': '2.7.6',
-            },
-            next: { revalidate: 3600 }, // cache 1 hour — rarely changes
-        });
-
-        const data = await response.json();
-        return NextResponse.json(data, {
-            headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=7200' },
-        });
-    } catch (error) {
-        console.error('Error fetching troncales:', error);
-        return NextResponse.json({ error: 'Failed to fetch troncales' }, { status: 500 });
-    }
+    return respond('las troncales', async () => ({ lista_troncales: await getTroncales() }), 3600);
 }

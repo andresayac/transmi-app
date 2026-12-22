@@ -72,6 +72,16 @@ export async function loader<T = unknown>(fn: string, params: Record<string, str
     return readJson<T>(response, `loader:${fn}`);
 }
 
+/**
+ * A list from a loader.php function. "Nothing found" comes as an empty list; an
+ * answer without the list is a failure, and has to look like one.
+ */
+export async function loaderList<T>(fn: string, key: string, params: Record<string, string> = {}, revalidate = 300): Promise<T[]> {
+    const list = (await loader<Record<string, unknown> | null>(fn, params, revalidate))?.[key];
+    if (!Array.isArray(list)) throw new UpstreamError(`loader:${fn} returned no ${key}`, 502);
+    return list as T[];
+}
+
 interface BodegaInit<T> {
     method?: 'GET' | 'POST';
     body?: unknown;

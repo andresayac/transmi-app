@@ -15,7 +15,7 @@ export async function respond<T>(label: string, run: () => Promise<T>, cacheSeco
     } catch (error) {
         const status = error instanceof UpstreamError ? (error.status >= 500 ? 502 : error.status) : 500;
         console.error(`[${label}]`, error instanceof Error ? error.message : error);
-        return NextResponse.json({ error: `No se pudo obtener ${label}. Intenta de nuevo en un momento.` }, { status });
+        return NextResponse.json({ error: `No pudimos obtener ${label}. Intenta de nuevo en un momento.` }, { status });
     }
 }
 

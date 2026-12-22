@@ -26,7 +26,7 @@ const fetchStub = vi.fn(async (input: string | URL) => {
 /** A fresh copy of the module, so every test starts with an empty cache */
 async function transit() {
     vi.resetModules();
-    return import('./transit');
+    return import('.');
 }
 
 const later = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000);
@@ -206,5 +206,49 @@ describe('recharge points', () => {
         const { getServicePoints } = await transit();
         await expect(getServicePoints('recarga')).rejects.toThrow();
         expect(await getServicePoints('recarga')).toHaveLength(1);
+    });
+});
+
+// ─── Lists from loader.php ──────────────────────────────
+
+describe('catalog lists', () => {
+    it("an answer without the list is a failure, not \"there's nothing\"", async () => {
+        answers = [['loader.php', { body: { STATUS: false, error: 'db' } }]];
+        const { getTroncales, getZones, routesAtStation, routesInZone, searchRoutes, searchStops } = await transit();
+        for (const ask of [getTroncales, getZones, () => routesAtStation('1'), () => routesInZone('1'), () => searchRoutes('B2'), () => searchStops('portal')]) {
+            await expect(ask()).rejects.toMatchObject({ status: 502 });
+        }
+    });
+
+    it('nothing found is an empty list', async () => {
+        answers = [['searchRutaByTipo', { body: { lista_rutas: [], STATUS: false } }]];
+        const { searchRoutes } = await transit();
+        await expect(searchRoutes('zzzz')).resolves.toEqual([]);
+    });
+
+    it('lists each route of a station once', async () => {
+        answers = [['searchRutasByEstacionTroncales', { body: { lista_rutas: [{ id: '1' }, { id: '2' }, { id: '1' }] } }]];
+        const { routesAtStation } = await transit();
+        await expect(routesAtStation('50')).resolves.toEqual([{ id: '1' }, { id: '2' }]);
+    });
+
+    it("keeps people's names and e-mails out of the zones", async () => {
+        answers = [['zonaOperacional', { body: { lista_zonas: [{ id: '3', nombre: 'Suba', cantiad: '40', nombreZonal: 'Una persona', correo: 'persona@example.com', estado: '1' }] } }]];
+        const { getZones } = await transit();
+        await expect(getZones()).resolves.toEqual([{ id: '3', nombre: 'Suba', cantiad: '40' }]);
+    });
+});
+
+describe('card balance', () => {
+    it('reads the balance, and tells an unknown card from a failure', async () => {
+        const { getCardBalance } = await transit();
+        answers = [['lectura_tarjeta', [
+            { body: [{ saldo_tarjeta: '7100', tipo: 'Personalizada', ultima_transaccion: '2026-12-21 12:00:00 UTC' }] },
+            { body: '' },
+            { status: 500, body: '' },
+        ]]];
+        await expect(getCardBalance('1010000000000001')).resolves.toEqual({ value: 7100, kind: 'Personalizada', lastTransaction: '2026-12-21 12:00:00 UTC' });
+        await expect(getCardBalance('1010000000000002')).resolves.toBeNull();
+        await expect(getCardBalance('1010000000000003')).rejects.toMatchObject({ status: 500 });
     });
 });

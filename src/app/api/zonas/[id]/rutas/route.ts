@@ -1,30 +1,8 @@
-import { NextResponse } from 'next/server';
+import { respond } from '@/lib/server/respond';
+import { routesInZone } from '@/lib/server/transit';
 
-const TM_API_BASE = 'https://api.buscador-rutas.transmilenio.gov.co/loader.php';
-
-export async function GET(
-    request: Request,
-    { params }: { params: Promise<{ id: string }> }
-) {
+// GET /api/zonas/:id/rutas — zonal routes of a SITP zone
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
-    const url = `${TM_API_BASE}?lServicio=Rutas&lTipo=api&lFuncion=searchRutaByTipo&tipo_ruta=8&zona=${encodeURIComponent(id)}`;
-
-    try {
-        const response = await fetch(url, {
-            headers: {
-                'User-Agent': 'okhttp/4.12.0',
-                'uuid': '951d0eaf-daaf-464f-8baf-1d00fe09a01b',
-                'version': '2.7.6',
-            },
-            next: { revalidate: 300 },
-        });
-
-        const data = await response.json();
-        return NextResponse.json(data, {
-            headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
-        });
-    } catch (error) {
-        console.error('Error fetching rutas by zona:', error);
-        return NextResponse.json({ error: 'Failed to fetch rutas' }, { status: 500 });
-    }
+    return respond('las rutas de la zona', async () => ({ lista_rutas: await routesInZone(id) }), 300);
 }
