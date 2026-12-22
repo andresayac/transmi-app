@@ -112,24 +112,35 @@ export function openingState(hours: WeeklyHours, now = bogotaNow()): { open: boo
     return { open: false, closesAt: null };
 }
 
-export function operatesToday(horarios?: ScheduleEntry[] | null): boolean {
+const DAY_MIN = 24 * 60;
+
+/**
+ * Is this timetable row in service at `now`? Service that ends after midnight
+ * belongs to the day it started: on Saturday at 00:10 Friday's row still runs,
+ * and on Monday at 00:10 Monday's row hasn't started.
+ */
+function runsAt(h: ScheduleEntry, now: Date): boolean {
+    const start = parseClock(h.hora_inicio);
+    let end = parseClock(h.hora_fin);
+    if (end <= start) end += DAY_MIN;
+    const min = now.getHours() * 60 + now.getMinutes();
+    if (min >= start && min <= end && conventionAppliesTo(h.convencion, serviceDay(now))) return true;
+    if (min + DAY_MIN > end) return false;
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    return conventionAppliesTo(h.convencion, serviceDay(yesterday));
+}
+
+/** Runs at some point today, or is still finishing last night's service. */
+export function operatesToday(horarios?: ScheduleEntry[] | null, now = bogotaNow()): boolean {
     if (!horarios?.length) return true;
-    const day = serviceDay(bogotaNow());
-    return horarios.some((h) => conventionAppliesTo(h.convencion, day));
+    const day = serviceDay(now);
+    return horarios.some((h) => conventionAppliesTo(h.convencion, day) || runsAt(h, now));
 }
 
 /** `null` when the route has no schedule data. */
-export function isActiveNow(horarios?: ScheduleEntry[] | null): boolean | null {
+export function isActiveNow(horarios?: ScheduleEntry[] | null, now = bogotaNow()): boolean | null {
     if (!horarios?.length) return null;
-    const now = bogotaNow();
-    const day = serviceDay(now);
-    const nowMin = now.getHours() * 60 + now.getMinutes();
-    return horarios.some((h) => {
-        if (!conventionAppliesTo(h.convencion, day)) return false;
-        const start = parseClock(h.hora_inicio);
-        const end = parseClock(h.hora_fin);
-        return end >= start ? nowMin >= start && nowMin <= end : nowMin >= start || nowMin <= end;
-    });
+    return horarios.some((h) => runsAt(h, now));
 }
 
 export const CONVENTION_LABELS: Record<string, string> = {
@@ -145,6 +156,16 @@ export function addMinutes(date: Date, minutes: number): Date {
 
 export function formatTime(date: Date): string {
     return date.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s?([ap])\.?\s?m\.?/i, ' $1m');
+}
+
+/** Bogotá clock time for an instant (epoch ms): "6:40 pm". */
+export function bogotaClock(ms: number): string {
+    return formatTime(bogotaNow(new Date(ms)));
+}
+
+/** In a sentence: "a la 1:28 pm", "a las 2:32 pm". */
+export function atClock(clock: string): string {
+    return `${clock.startsWith('1:') ? 'a la' : 'a las'} ${clock}`;
 }
 
 /** Coarse period of the day in Bogotá, used for greetings and the map light preset. */

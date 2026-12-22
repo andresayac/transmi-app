@@ -1,5 +1,5 @@
 import { CalendarClock } from 'lucide-react';
-import { bogotaNow, CONVENTION_LABELS, conventionAppliesTo, formatClock, ScheduleEntry } from '@/lib/schedule';
+import { bogotaNow, CONVENTION_LABELS, conventionAppliesTo, formatClock, ScheduleEntry, serviceDay } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 
 /** Operating hours per day type, with today's convention marked. */
@@ -12,7 +12,7 @@ export default function SchedulesList({ schedules }: { schedules: ScheduleEntry[
             </div>
         );
     }
-    const today = bogotaNow().getDay();
+    const today = serviceDay(bogotaNow());
     return (
         <ul className="divide-y divide-border rounded-2xl border border-border overflow-hidden">
             {schedules.map((h, i) => {
