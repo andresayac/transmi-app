@@ -83,6 +83,17 @@ describe('shared trips', () => {
         expect(await updateSharedTrip(id, { key, leg: 3, bus: null, eta: null })).toBe('closed');
     });
 
+    it("doesn't keep where the trip started, not even from an older TransMi or in links already made", async () => {
+        const parsed = parseTrip(trip)!;
+        expect(JSON.stringify(parsed)).not.toContain('Casa');
+        expect(parsed.legs[0]).toEqual({ m: 'W', f: trip.legs[0].t, t: trip.legs[0].t, d: 2, g: '' });
+        expect(parsed.legs.slice(1)).toEqual(trip.legs.slice(1));
+
+        const old = await createSharedTrip(trip); // stored as versions before did
+        (globalThis as { __sharedTrips?: Map<string, unknown> }).__sharedTrips?.clear();
+        expect(JSON.stringify(await getSharedTrip(old.id))).not.toContain('Casa');
+    });
+
     it('rejects malformed trips', () => {
         expect(parseTrip(trip)).not.toBeNull();
         expect(parseTrip({ ...trip, legs: [] })).toBeNull();

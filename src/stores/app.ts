@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Itinerary, PlanPlace } from '@/types/transit';
+import type { ShareHandle } from '@/lib/tripShare';
 import { DEFAULT_TTS_VOICE } from '@/lib/voices';
 
 export interface FavoriteRoute {
@@ -39,7 +40,7 @@ export interface ActiveTrip {
     to: PlanPlace;
     startedAt: string;
     /** Short "Sigue mi viaje" link, once shared: the key lets this phone report progress */
-    share?: { id: string; key: string };
+    share?: ShareHandle;
     /** Trip registered for alerts with TransMi closed (see lib/tripAlerts.ts) */
     alerts?: { id: string; key: string };
 }
@@ -107,7 +108,7 @@ interface AppState {
     pushRecentPlace: (place: PlanPlace) => void;
     startTrip: (trip: Omit<ActiveTrip, 'startedAt'>) => void;
     endTrip: (completed: boolean) => void;
-    setTripShare: (share: { id: string; key: string }) => void;
+    setTripShare: (share: ShareHandle) => void;
     setTripAlerts: (alerts: { id: string; key: string } | undefined) => void;
     pinStop: (stop: PinnedStop) => void;
     unpinStop: (codigo: string) => void;

@@ -175,7 +175,7 @@ function TripView({ trip, demo, speed, finished, onArrived, onEnd }: TripViewPro
     // Shared trip: tell the follower's page about transfers, the bus and the end of the trip
     useShareRelay(trip.share, { leg: track.legIndex, bus: sharedBus, eta: etaMs, ended: finished });
     const endTrip = () => {
-        if (trip.share) reportShare(trip.share.id, { key: trip.share.key, leg: track.legIndex, bus: null, eta: null, ended: true }, true);
+        if (trip.share) reportShare(trip.share, { leg: track.legIndex, bus: null, eta: null, ended: true }, true);
         stopLockAlerts();
         onEnd();
     };

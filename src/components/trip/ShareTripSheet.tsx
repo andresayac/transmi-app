@@ -52,7 +52,7 @@ export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, onClose }
             body: JSON.stringify({ trip: buildSharedTrip(trip, { currentLeg, etaMs: etaMs ?? Date.now(), bus: riding ? bus?.label : null, by: shareName }) }),
         })
             .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-            .then((created: { id: string; key: string }) => { if (!cancelled) setTripShare(created); })
+            .then((created: { id: string; key: string }) => { if (!cancelled) setTripShare({ ...created, from: currentLeg }); })
             .catch(() => { if (!cancelled) setShortFailed(true); });
         return () => { cancelled = true; };
         // Created once, with what's known when the sheet opens; later changes travel as reports
@@ -78,7 +78,7 @@ export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, onClose }
         const clean = name.trim();
         if (clean === shareName) return;
         updateSettings({ shareName: clean });
-        if (trip.share) reportShare(trip.share.id, { key: trip.share.key, leg: currentLeg, bus: riding ? bus?.label ?? null : null, eta: etaMs, by: clean });
+        if (trip.share) reportShare(trip.share, { leg: currentLeg, bus: riding ? bus?.label ?? null : null, eta: etaMs, by: clean });
     };
 
     const share = async () => {
@@ -193,8 +193,8 @@ export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, onClose }
                 <p className="mt-3 flex items-start gap-1.5 text-12 text-muted-foreground">
                     <ShieldCheck className="w-3.5 h-3.5 mt-px shrink-0" />
                     {shortFailed
-                        ? 'El enlace muestra el bus y tu destino, nunca la ubicación de tu celular. No se guarda en ningún servidor.'
-                        : 'El enlace muestra el bus y tu destino, nunca la ubicación de tu celular. Para seguir tus transbordos, TransMi solo recibe en qué bus vas, y borra el viaje a los 3 días.'}
+                        ? 'El enlace muestra el bus y tu destino, nunca de dónde saliste ni la ubicación de tu celular. No se guarda en ningún servidor.'
+                        : 'El enlace muestra el bus y tu destino, nunca de dónde saliste ni la ubicación de tu celular. Para seguir tus transbordos, TransMi solo recibe en qué bus vas, y borra el viaje a los 3 días.'}
                 </p>
             </div>
         </div>

@@ -130,10 +130,12 @@ function describeSharedTrip(trip: SharedTrip, state: ShareState | null) {
     const leg = trip.legs[legIndex];
     const next = trip.legs.slice(legIndex + 1).find((l) => l.m === 'T');
     const quietMin = state ? Math.round((Date.now() - state.at) / 60000) : null;
+    const arrived = !!state?.ended && legIndex === trip.legs.length - 1;
     return {
         ...(trip.by ? { quien: trip.by } : {}),
         destino: at(trip.to),
-        llego: state?.ended ?? false,
+        llego: arrived,
+        ...(state?.ended ? { [arrived ? 'hora_de_llegada' : 'termino_el_viaje_antes_de_llegar']: bogotaClock(state.at) } : {}),
         ...(state?.ended ? {} : {
             tramo_actual: leg.m === 'T' ? `En el ${leg.c} hacia ${leg.n}, de ${at(leg.f)} a ${at(leg.t)}` : `Caminando hacia ${at(leg.t)}`,
             ...((state?.bus ?? trip.bus) ? { bus: state?.bus ?? trip.bus } : {}),

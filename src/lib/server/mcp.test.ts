@@ -6,6 +6,7 @@ import { createTools } from './assistant/tools';
 import type { AssistantCard, AssistantEvent } from '@/components/assistant/types';
 import type { Itinerary } from '@/types/transit';
 import { planTrip } from '@/lib/server/transit';
+import { getSharedTrip } from '@/lib/server/sharedTrips';
 
 const CARD = '1234567890123456';
 
@@ -179,6 +180,17 @@ describe('MCP server', () => {
         });
         expect(body.llegada_estimada).toMatch(/^10:25/);
         expect(body.nota).toBeUndefined();
+    });
+
+    it.each([
+        [2, { llego: true, hora_de_llegada: '9:58 am' }],
+        [1, { llego: false, termino_el_viaje_antes_de_llegar: '9:58 am' }], // ended on the first bus
+    ])('tells arriving from ending the trip early (leg %i)', async (leg, expected) => {
+        const shared = (await getSharedTrip('Xk3a9Qz2Lp'))!;
+        vi.mocked(getSharedTrip).mockResolvedValueOnce({ ...shared, state: { ...shared.state, leg, ended: true } });
+        const body = JSON.parse(textOf(await (await connect()).callTool({ name: 'seguir_viaje', arguments: { enlace: 'Xk3a9Qz2Lp' } })));
+        expect(body).toMatchObject(expected);
+        expect(body.tramo_actual).toBeUndefined();
     });
 });
 

@@ -3,15 +3,15 @@ import 'server-only';
 import { promises as fs } from 'node:fs';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod/v4';
-import type { ShareState, ShareUpdate, SharedTrip } from '@/lib/tripShare';
+import { withoutOrigin, type ShareState, type ShareUpdate, type SharedTrip } from '@/lib/tripShare';
 import { dataPath, readJson, removeOld, writeJson } from './dataDir';
 
 /**
  * Short "Sigue mi viaje" links. Each shared trip is one small JSON file
  * (DATA_DIR/sigue/<id>.json, default ./.data), cached in memory: no database to
- * install, and links survive restarts. Only the planned trip and the sender's
- * reports (leg, bus number, ETA) are stored, never the phone's location, and
- * files are deleted after KEEP_MS.
+ * install, and links survive restarts. Only the rest of the planned trip and the
+ * sender's reports (leg, bus number, ETA) are stored, never where the trip
+ * started or the phone's location, and files are deleted after KEEP_MS.
  */
 
 const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
@@ -51,6 +51,7 @@ const tripSchema = z.object({
         f: point,
         t: point,
         d: z.number().min(0).max(600),
+        w: z.number().min(0).max(600).optional(),
         g: z.string().max(20000),
     })).min(1).max(30),
 });
@@ -64,9 +65,10 @@ export const updateSchema = z.object({
     by: z.string().max(40).optional(),
 });
 
+/** A trip fit to store. Phones with an older TransMi still send where it started: that's left out here too. */
 export function parseTrip(input: unknown): SharedTrip | null {
     const parsed = tripSchema.safeParse(input);
-    return parsed.success ? (parsed.data as SharedTrip) : null;
+    return parsed.success ? withoutOrigin(parsed.data as SharedTrip) : null;
 }
 
 // ─── Storage ────────────────────────────────────────────
@@ -112,8 +114,10 @@ async function load(id: string): Promise<StoredTrip | null> {
     if (!SHARE_ID.test(id)) return null;
     const cached = cache.get(id);
     if (cached) return cached;
-    const record = await readJson<StoredTrip>(file(id));
-    if (!record || Date.now() - record.createdAt > KEEP_MS) return null;
+    const stored = await readJson<StoredTrip>(file(id));
+    if (!stored || Date.now() - stored.createdAt > KEEP_MS) return null;
+    // Older links were stored with the start of the trip
+    const record = { ...stored, trip: withoutOrigin(stored.trip) };
     cache.set(id, record);
     return record;
 }

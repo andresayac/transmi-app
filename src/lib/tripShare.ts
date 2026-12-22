@@ -1,11 +1,13 @@
 import type { LngLat } from '@/lib/geo';
-import { haversine, simplify } from '@/lib/geo';
+import { boundsOf, haversine, simplify } from '@/lib/geo';
 import type { ActiveTrip } from '@/stores/app';
 import type { Itinerary, PlanLeg, PlanPlace } from '@/types/transit';
 
 /**
  * "Sigue mi viaje": whoever opens the link follows the *bus* the sender is on,
  * using TransMilenio's live bus positions, never the sender's phone location.
+ * The link carries what's left of the trip, and not where it started: people
+ * share it to be seen arriving, not to say where they live.
  *
  * The trip is stored by TransMi under a short id (/sigue/Xk3a9Qz2Lp), and while
  * the trip is open the sender's phone reports which leg it is on and which bus
@@ -26,6 +28,8 @@ interface SharedLeg {
     t: Point;
     /** Planned minutes */
     d: number;
+    /** Planned minutes waiting at the stop before this leg */
+    w?: number;
     /** Encoded polyline (precision 5) */
     g: string;
 }
@@ -40,7 +44,7 @@ export interface SharedTrip {
     eta: number;
     /** When the link was created (epoch seconds) */
     sh: number;
-    /** Leg in progress when shared */
+    /** Leg in progress when shared: the first one, except in older links, which carried the whole trip */
     cur: number;
     /** Label of the bus the sender is on (e.g. "A10072"), when detected */
     bus?: string;
@@ -70,6 +74,19 @@ export interface ShareUpdate {
     eta: number | null;
     ended?: boolean;
     by?: string;
+}
+
+/** What the sender's phone keeps about a link it created. */
+export interface ShareHandle {
+    id: string;
+    key: string;
+    /** Leg of the trip the link starts at (missing on older links, which start at the first) */
+    from?: number;
+}
+
+/** A report in the link's own terms: its first leg is the one it was created on. */
+export function shareUpdate(share: ShareHandle, progress: Omit<ShareUpdate, 'key'>): ShareUpdate {
+    return { ...progress, key: share.key, leg: Math.max(0, progress.leg - (share.from ?? 0)) };
 }
 
 // ─── Polyline (Google encoded polyline algorithm, precision 5) ──
@@ -142,26 +159,33 @@ export interface ShareSnapshot {
     by?: string;
 }
 
+/** The first walk starts at the rider's door: keep only the stop it reaches. */
+export function withoutOrigin(trip: SharedTrip): SharedTrip {
+    const [first, ...rest] = trip.legs;
+    return first.m === 'W' ? { ...trip, legs: [{ ...first, f: first.t, g: '' }, ...rest] } : trip;
+}
+
 export function buildSharedTrip(trip: ActiveTrip, opts: ShareSnapshot): SharedTrip {
-    return {
+    return withoutOrigin({
         v: 1,
         ...(opts.by?.trim() ? { by: opts.by.trim().slice(0, 40) } : {}),
         to: point(trip.to.name, trip.to.lat, trip.to.lng),
         at: Math.round(new Date(trip.startedAt).getTime() / 1000),
         eta: Math.round(opts.etaMs / 1000),
         sh: Math.round(Date.now() / 1000),
-        cur: opts.currentLeg,
+        cur: 0,
         ...(opts.bus ? { bus: opts.bus } : {}),
-        legs: trip.itinerary.legs.map((l) => ({
+        legs: trip.itinerary.legs.slice(opts.currentLeg).map((l, i) => ({
             m: l.mode === 'TRANSIT' ? 'T' : 'W',
             ...(l.line ? { c: l.line.code, n: (l.line.longName || l.line.name).slice(0, 60), k: l.line.color } : {}),
             f: point(l.from.name, l.from.lat, l.from.lng),
             t: point(l.to.name, l.to.lat, l.to.lng),
             d: l.durationMin,
+            ...(i > 0 && l.waitMin ? { w: l.waitMin } : {}),
             // ~25 m tolerance keeps the link short and the line recognizable
             g: encodePolyline(simplify(l.geometry, 0.00025)),
         })),
-    };
+    });
 }
 
 /** The whole trip in a link fragment: works without TransMi storing anything, but can't follow transfers. */
@@ -185,6 +209,21 @@ export function unpackTrip(data: string): SharedTrip | null {
     } catch {
         return null;
     }
+}
+
+/** Planned minutes from the end of leg `i` to the destination, waits at the stops included. */
+export function minutesAfter(legs: SharedLeg[], i: number): number {
+    return legs.slice(i + 1).reduce((sum, l) => sum + (l.w ?? 0) + l.d, 0);
+}
+
+/** The leg the plan is on at `now`, for someone who started leg `first` at `start` (epoch ms). */
+export function plannedLegAt(legs: SharedLeg[], first: number, start: number, now: number): number {
+    let t = start;
+    for (let i = first; i < legs.length; i++) {
+        t += ((legs[i].w ?? 0) + legs[i].d) * 60000;
+        if (t > now) return i;
+    }
+    return legs.length - 1;
 }
 
 /** Rebuild an Itinerary so the regular map component can draw the shared trip. */
@@ -213,7 +252,7 @@ export function toItinerary(trip: SharedTrip): { itinerary: Itinerary; from: Pla
             walkMin: legs.filter((l) => l.mode === 'WALK').reduce((s, l) => s + l.durationMin, 0),
             transfers: Math.max(0, legs.filter((l) => l.mode === 'TRANSIT').length - 1),
             legs,
-            bounds: null,
+            bounds: boundsOf([...legs.flatMap((l): LngLat[] => [[l.from.lng, l.from.lat], ...l.geometry, [l.to.lng, l.to.lat]]), [trip.to[2], trip.to[1]]]),
             tags: [],
         },
         from: { name: first[0], lat: first[1], lng: first[2] },
