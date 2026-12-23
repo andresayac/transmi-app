@@ -3,11 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { LocateFixed, Map, Navigation } from 'lucide-react';
+import { stopMapHref } from '@/lib/routes';
 import { useLiveData } from '@/hooks/useLiveData';
 import ArrivalBoard from '@/components/transit/ArrivalBoard';
 import PinStopButton from '@/components/transit/PinStopButton';
 import { useAppStore } from '@/stores/app';
 import { formatDistance, walkMinutes } from '@/lib/geo';
+import { nearbyUrl } from '@/services/transmilenio';
 import { cn } from '@/lib/utils';
 import type { StationMapEntry } from '@/types/station';
 
@@ -31,9 +33,6 @@ interface NearbyStationProps {
     onRequestLocation: () => void;
 }
 
-function nearbyUrl(lat: number, lng: number, sistema: System) {
-    return `/api/stations/nearby?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&limit=4&sistema=${sistema}`;
-}
 
 /**
  * Live departures where the rider is: the closest TransMilenio station or SITP
@@ -137,7 +136,7 @@ export default function NearbyStation({ latitude, longitude, permission, locatin
                                 <Navigation className="w-[18px] h-[18px]" />
                             </Link>
                             <Link
-                                href={`/mapa?estacion=${encodeURIComponent(stop.codigo)}`}
+                                href={stopMapHref(stop.codigo)}
                                 className="w-10 h-10 rounded-full border border-border flex items-center justify-center hover:bg-accent active:scale-90 transition"
                                 aria-label={`Ver ${stop.nombre} en el mapa`}
                             >

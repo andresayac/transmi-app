@@ -20,7 +20,7 @@ const OFFLINE = '/offline';
 const ESSENTIAL = [OFFLINE, '/', '/viaje'];
 const SHELL = ['/planear', '/explorar', '/favoritos'];
 
-const CATALOG_API = /^\/api\/(stations|troncales|zonas|puntos|info|routes\/detail)$/;
+const CATALOG_API = /^\/api\/(rutas|stations|troncales|zonas|puntos|info|routes\/detail)$/;
 const CATALOG_FRESH_MS = 24 * 60 * 60 * 1000;
 /** Every route and every place asked for recharge points is one more entry */
 const MAX_DATA = 80;

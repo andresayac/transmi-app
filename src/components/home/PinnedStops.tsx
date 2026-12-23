@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Map, PinOff } from 'lucide-react';
+import { ArrowRight, PinOff } from 'lucide-react';
+import { stopHref } from '@/lib/routes';
 import { useAppStore, useHydrated } from '@/stores/app';
 import ArrivalBoard from '@/components/transit/ArrivalBoard';
 
@@ -19,8 +20,8 @@ export default function PinnedStops() {
                 <div key={stop.codigo}>
                     <ArrivalBoard paradero={stop.codigo} stopName={stop.nombre} title={stop.nombre} limit={4} compact />
                     <div className="mt-1.5 flex items-center gap-4 px-1">
-                        <Link href={`/mapa?estacion=${encodeURIComponent(stop.codigo)}`} className="inline-flex items-center gap-1.5 text-12 font-semibold text-muted-foreground hover:text-foreground">
-                            <Map className="w-3.5 h-3.5" /> Ver en el mapa
+                        <Link href={stopHref(stop.codigo)} prefetch={false} className="inline-flex items-center gap-1.5 text-12 font-semibold text-muted-foreground hover:text-foreground">
+                            <ArrowRight className="w-3.5 h-3.5" /> Ver la estación
                         </Link>
                         <button type="button" onClick={() => unpin(stop.codigo)} className="inline-flex items-center gap-1.5 text-12 font-semibold text-muted-foreground hover:text-foreground">
                             <PinOff className="w-3.5 h-3.5" /> Quitar

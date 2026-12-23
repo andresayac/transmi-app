@@ -1,6 +1,7 @@
 'use client';
 
 import { ReactNode } from 'react';
+import Link from 'next/link';
 import { BusFront } from 'lucide-react';
 import type { Occupancy } from '@/types/transit';
 import { readableOn } from '@/lib/color';
@@ -15,6 +16,8 @@ export interface DiagramStop {
     active?: boolean;
     /** Its buses may skip it: there's a detour */
     detour?: boolean;
+    /** Where tapping it goes; without it, `onStopClick` */
+    href?: string;
 }
 
 export interface DiagramBus {
@@ -84,19 +87,17 @@ export default function LineDiagram({
                 const passed = hasProgress && i < Math.floor(progress!);
                 const isDest = destinationIndex === i;
                 const big = stop.isPortal || i === 0 || i === stops.length - 1 || isDest;
-                return (
-                    <button
-                        key={`${stop.id}-${i}`}
-                        type="button"
-                        disabled={!onStopClick}
-                        onClick={() => onStopClick?.(i)}
-                        className={cn(
-                            'absolute left-0 right-0 flex items-center text-left rounded-xl transition-colors',
-                            onStopClick && 'hover:bg-accent/60 active:bg-accent',
-                            selectedIndex === i && 'bg-accent',
-                        )}
-                        style={{ top: i * rowHeight, height: rowHeight }}
-                    >
+                const key = `${stop.id}-${i}`;
+                const row = {
+                    className: cn(
+                        'absolute left-0 right-0 flex items-center text-left rounded-xl transition-colors',
+                        (stop.href || onStopClick) && 'hover:bg-accent/60 active:bg-accent',
+                        selectedIndex === i && 'bg-accent',
+                    ),
+                    style: { top: i * rowHeight, height: rowHeight },
+                };
+                const content = (
+                    <>
                         <span className="relative shrink-0 flex items-center justify-center" style={{ width: LINE_X * 2, height: rowHeight }}>
                             <span
                                 className={cn('rounded-full bg-background border-[3px] transition-transform', big ? 'w-[18px] h-[18px]' : 'w-3 h-3')}
@@ -115,8 +116,11 @@ export default function LineDiagram({
                                 : stop.sub && <span className="block truncate text-11 text-muted-foreground leading-tight mt-0.5">{stop.sub}</span>}
                         </span>
                         {renderStopExtra && <span className="shrink-0 pr-2">{renderStopExtra(i)}</span>}
-                    </button>
+                    </>
                 );
+                return stop.href
+                    ? <Link key={key} href={stop.href} prefetch={false} {...row}>{content}</Link>
+                    : <button key={key} type="button" disabled={!onStopClick} onClick={() => onStopClick?.(i)} {...row}>{content}</button>;
             })}
 
             {/* Live buses */}

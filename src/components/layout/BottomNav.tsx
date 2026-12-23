@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Bookmark, Compass, House, Map } from 'lucide-react';
 import { useAppStore, useHydrated } from '@/stores/app';
 import AssistantOrb from '@/components/brand/AssistantOrb';
+import { isSection } from '@/lib/layout';
 import { cn } from '@/lib/utils';
 
 const tabs = [
@@ -39,7 +40,7 @@ export default function BottomNav() {
             )}
             <div className="max-w-lg mx-auto grid grid-cols-5 items-end h-[var(--bottom-nav-height)] px-2">
                 {tabs.map((tab) => {
-                    const active = tab.path === '/' ? pathname === '/' : pathname.startsWith(tab.path);
+                    const active = isSection(tab.path, pathname);
                     if (!tab.icon) {
                         return (
                             <Link key={tab.path} href={tab.path} className="flex flex-col items-center justify-end pb-2 gap-1" aria-label="Asistente con IA">

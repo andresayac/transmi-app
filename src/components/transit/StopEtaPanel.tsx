@@ -8,27 +8,31 @@ import BusAlertButton from '@/components/transit/BusAlertButton';
 import OccupancyMeter, { occupancyInfo } from '@/components/transit/OccupancyMeter';
 import RouteBadge from '@/components/transit/RouteBadge';
 import { formatDistance } from '@/lib/geo';
+import { stopHref } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 interface Props {
     route: { id: string; codigo: string; nombre: string; color: string };
     stop: RouteStopDetail;
     onClose: () => void;
+    className?: string;
 }
 
 /** Next buses of this route at the selected stop, refreshed every 30 s. */
-export default function StopEtaPanel({ route, stop, onClose }: Props) {
+export default function StopEtaPanel({ route, stop, onClose, className }: Props) {
     const url = `/api/eta?estacion=${encodeURIComponent(stop.code)}&ruta=${encodeURIComponent(route.codigo)}&idRuta=${encodeURIComponent(route.id)}&nombre=${encodeURIComponent(route.nombre)}`;
     const { data, error, loading, refresh } = useLiveData<{ etas: StopEta[] }>(url, 30000, { live: true });
     const etas = (data?.etas || []).slice(0, 4);
     const planHref = `/planear?toLat=${stop.lat}&toLng=${stop.lng}&toName=${encodeURIComponent(stop.name)}`;
 
     return (
-        <section className="rounded-2xl border border-border bg-card p-4" aria-live="polite">
+        <section className={cn('rounded-2xl border border-border bg-card p-4', className)} aria-live="polite" aria-label={`Próximos buses en ${stop.name}`}>
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <p className="text-12 text-muted-foreground">Próximos buses en esta parada</p>
-                    <h3 className="font-signage text-22 font-bold leading-tight truncate">{stop.name}</h3>
+                    <h3 className="font-signage text-22 font-bold leading-tight truncate">
+                        <Link href={stopHref(stop.code)} prefetch={false} className="hover:underline underline-offset-4">{stop.name}</Link>
+                    </h3>
                     <p className="text-12 text-muted-foreground truncate">
                         {stop.address}{stop.platform ? ` · Vagón ${stop.platform}` : ''}
                     </p>

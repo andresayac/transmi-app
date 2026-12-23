@@ -1,81 +1,71 @@
 'use client';
 
-import { Check, ChevronRight, Plus, Share2, Star } from 'lucide-react';
+import Link from 'next/link';
+import { Check, Plus, Star } from 'lucide-react';
+import { useToast } from '@/components/ui/Toast';
+import { useClock } from '@/hooks/useClock';
+import { useFavorites } from '@/hooks/useFavorites';
+import { MANY_ROUTES, useCompareStore } from '@/stores/compare';
 import type { RouteSearchResult } from '@/types/route';
-import { formatClock, isActiveNow } from '@/lib/schedule';
-import RouteBadge from './RouteBadge';
+import { routeHref, systemName } from '@/lib/routes';
+import { bogotaNow, serviceLabel, serviceNow } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
+import RouteBadge from './RouteBadge';
 
-interface RouteRowProps {
-    route: RouteSearchResult;
-    onOpen: (route: RouteSearchResult) => void;
-    isFavorite?: boolean;
-    onToggleFavorite?: (route: RouteSearchResult) => void;
-    onShare?: (route: RouteSearchResult) => void;
-    /** Comparison selection */
-    selected?: boolean;
-    selectionColor?: string;
-    onToggleSelect?: (route: RouteSearchResult) => void;
-    showSchedule?: boolean;
-}
+/** One route in a list: opens its page; a star to save it and a + to compare it on the map. `extra`: one more button. */
+export default function RouteRow({ route, extra }: { route: RouteSearchResult; extra?: React.ReactNode }) {
+    const toast = useToast();
+    const { isFavorite, toggleFavorite } = useFavorites();
+    const compared = useCompareStore((s) => s.routes.find((r) => r.id === route.id));
+    const toggleCompare = useCompareStore((s) => s.toggle);
+    const now = useClock();
 
-/** One route in a list: signage badge, destination, live status, and quick actions. */
-export default function RouteRow({ route, onOpen, isFavorite, onToggleFavorite, onShare, selected, selectionColor, onToggleSelect, showSchedule = true }: RouteRowProps) {
-    const schedules = route.horarios?.data || [];
-    const active = isActiveNow(schedules);
+    // Not on the server: its clock isn't the rider's, and the page may be seen much later
+    const service = now ? serviceNow(route.horarios?.data, bogotaNow(new Date(now))) : null;
+    const closed = service?.state === 'closed';
+    const saved = isFavorite(route.id);
+
+    const compare = () => {
+        toggleCompare(route);
+        if (!compared && useCompareStore.getState().routes.length === MANY_ROUTES) toast.show('Con muchas rutas el mapa puede ir más lento', 'warning');
+    };
 
     return (
-        <div className={cn('flex items-center gap-3 py-3 border-b border-border last:border-0', selected && 'bg-accent/50 -mx-2 px-2 rounded-xl border-transparent')}>
-            <button onClick={() => onOpen(route)} className="flex items-center gap-3 flex-1 min-w-0 text-left active:opacity-70">
-                <RouteBadge code={route.codigo} color={route.color} size="md" inactive={active === false} />
-                <span className="flex-1 min-w-0">
+        <div className={cn('flex items-center gap-3 border-b border-border py-3 last:border-0', compared && '-mx-2 rounded-xl border-transparent bg-accent/50 px-2')}>
+            <Link href={routeHref(route)} prefetch={false} className="flex min-w-0 flex-1 items-center gap-3 active:opacity-70">
+                <RouteBadge code={route.codigo} color={route.color} size="md" inactive={closed} />
+                <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
-                        <span className="font-signage text-18 font-semibold leading-tight truncate">{route.nombre}</span>
-                        {active === true && <span className="w-1.5 h-1.5 rounded-full bg-success shrink-0" title="Operando ahora" />}
+                        <span className="truncate font-signage text-18 font-semibold leading-tight">{route.nombre}</span>
+                        {service?.state === 'running' && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" title="Operando ahora" />}
                     </span>
-                    <span className="block text-12 text-muted-foreground truncate">
-                        {route.tipoServicio}
-                        {showSchedule && schedules.length > 0 && (
-                            <> · {schedules.map((h) => `${h.convencion} ${formatClock(h.hora_inicio)}–${formatClock(h.hora_fin)}`).join(' · ')}</>
-                        )}
-                        {active === false && ' · Fuera de horario'}
+                    <span className="block truncate text-12 text-muted-foreground">
+                        {[systemName(route.tipoServicio), service && serviceLabel(service, bogotaNow(new Date(now)))].filter(Boolean).join(' · ')}
                     </span>
                 </span>
-            </button>
+            </Link>
 
-            <div className="flex items-center shrink-0 -mr-1">
-                {onToggleFavorite && (
-                    <button
-                        onClick={() => onToggleFavorite(route)}
-                        className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-accent active:scale-90 transition"
-                        aria-label={isFavorite ? `Quitar ${route.codigo} de guardados` : `Guardar ${route.codigo}`}
-                        aria-pressed={isFavorite}
-                    >
-                        <Star className={cn('w-[18px] h-[18px]', isFavorite ? 'fill-foreground text-foreground' : 'text-muted-foreground')} />
-                    </button>
-                )}
-                {onShare && (
-                    <button
-                        onClick={() => onShare(route)}
-                        className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-accent active:scale-90 transition"
-                        aria-label={`Compartir ${route.codigo}`}
-                    >
-                        <Share2 className="w-[17px] h-[17px] text-muted-foreground" />
-                    </button>
-                )}
-                {onToggleSelect ? (
-                    <button
-                        onClick={() => onToggleSelect(route)}
-                        className={cn('w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition border', selected ? 'border-transparent' : 'border-border hover:bg-accent')}
-                        style={selected ? { backgroundColor: selectionColor } : undefined}
-                        aria-label={selected ? `Quitar ${route.codigo} de la comparación` : `Comparar ${route.codigo}`}
-                        aria-pressed={selected}
-                    >
-                        {selected ? <Check className="w-4 h-4 text-white" strokeWidth={3} /> : <Plus className="w-4 h-4 text-muted-foreground" />}
-                    </button>
-                ) : (
-                    <ChevronRight className="w-4 h-4 text-muted-foreground/50" />
-                )}
+            <div className="-mr-1 flex shrink-0 items-center">
+                {extra}
+                <button
+                    type="button"
+                    onClick={() => toggleFavorite(route)}
+                    className="flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-accent active:scale-90"
+                    aria-label={saved ? `Quitar ${route.codigo} de guardados` : `Guardar ${route.codigo}`}
+                    aria-pressed={saved}
+                >
+                    <Star className={cn('h-[18px] w-[18px]', saved ? 'fill-foreground text-foreground' : 'text-muted-foreground')} />
+                </button>
+                <button
+                    type="button"
+                    onClick={compare}
+                    className={cn('flex h-9 w-9 items-center justify-center rounded-full border transition active:scale-90', compared ? 'border-transparent' : 'border-border hover:bg-accent')}
+                    style={compared && { backgroundColor: compared.color }}
+                    aria-label={compared ? `Quitar ${route.codigo} de la comparación` : `Comparar ${route.codigo}`}
+                    aria-pressed={!!compared}
+                >
+                    {compared ? <Check className="h-4 w-4 text-white" strokeWidth={3} /> : <Plus className="h-4 w-4 text-muted-foreground" />}
+                </button>
             </div>
         </div>
     );

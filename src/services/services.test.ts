@@ -10,7 +10,7 @@ let kept: Map<string, string>;
 /** Fresh modules, so every test starts with nothing remembered */
 async function services() {
     vi.resetModules();
-    return { ...(await import('./transmilenio')), ...(await import('./stationCatalog')), ...(await import('./routeCatalog')) };
+    return { ...(await import('./transmilenio')), ...(await import('./stationCatalog')) };
 }
 
 beforeEach(() => {
@@ -77,37 +77,5 @@ describe('station catalog', () => {
         const { getStationCatalog } = await services();
         await expect(getStationCatalog()).resolves.toEqual([portal]);
         expect(kept.size).toBe(0);
-    });
-});
-
-describe('route catalog', () => {
-    const network = (broken: string[] = []) => (url: string): Reply => {
-        if (url === '/api/troncales') return { body: { lista_troncales: [{ id: 'A', nombre: 'Caracas', letra: 'A', color: '#00f' }] } };
-        if (url.endsWith('/estaciones')) return { body: { lista_estaciones: [{ id: '1', nombre: 'Calle 72' }, { id: '2', nombre: 'Calle 76' }] } };
-        if (broken.some((id) => url.includes(`/estaciones/${id}/`))) return { status: 502, body: { error: 'x' } };
-        return { body: { lista_rutas: [{ id: '10', codigo: 'B11', nombre: 'Portal Norte' }, { id: url.includes('/1/') ? '20' : '30', codigo: 'H20', nombre: 'Portal Tunal' }] } };
-    };
-
-    it('has every route once and is kept for the day', async () => {
-        reply = network();
-        const { loadRouteCatalog, keptRouteCatalog } = await services();
-        const catalog = await loadRouteCatalog(() => undefined);
-        expect(catalog.entries.map((e) => e.id).sort()).toEqual(['10', '20', '30']);
-        expect(keptRouteCatalog()).toEqual(catalog);
-        later(25);
-        expect(keptRouteCatalog()).toBeNull();
-    });
-
-    it("works with a station missing, but isn't kept like that", async () => {
-        reply = network(['2']);
-        const { loadRouteCatalog, keptRouteCatalog } = await services();
-        await expect(loadRouteCatalog(() => undefined)).resolves.toMatchObject({ estacionCount: 2 });
-        expect(keptRouteCatalog()).toBeNull();
-    });
-
-    it('fails when no station answered, instead of showing an empty catalog', async () => {
-        reply = network(['1', '2']);
-        const { loadRouteCatalog } = await services();
-        await expect(loadRouteCatalog(() => undefined)).rejects.toThrow();
     });
 });

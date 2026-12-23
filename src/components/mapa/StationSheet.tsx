@@ -9,7 +9,8 @@ import ArrivalBoard from '@/components/transit/ArrivalBoard';
 import BusAlertButton from '@/components/transit/BusAlertButton';
 import RouteBadge from '@/components/transit/RouteBadge';
 import { getStopRoutes } from '@/services/transmilenio';
-import { formatClock, isActiveNow } from '@/lib/schedule';
+import { byCode, systemName } from '@/lib/routes';
+import { serviceLabel, serviceNow } from '@/lib/schedule';
 import type { StationMapEntry } from '@/types/station';
 import type { RouteSearchResult } from '@/types/route';
 import type { Arrival } from '@/types/transit';
@@ -45,8 +46,8 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
     }, [station.id]);
 
     const sorted = useMemo(() => {
-        const rank = (r: RouteSearchResult) => (isActiveNow(r.horarios?.data) === false ? 1 : 0);
-        return [...rutas].sort((a, b) => rank(a) - rank(b) || a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+        const rank = (r: RouteSearchResult) => Number(serviceNow(r.horarios?.data)?.state === 'closed');
+        return [...rutas].sort((a, b) => rank(a) - rank(b) || byCode(a, b));
     }, [rutas]);
 
     const toggle = (id: string) => setSelected((prev) => {
@@ -123,7 +124,8 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
 
                     <ul className="divide-y divide-border">
                         {sorted.map((r) => {
-                            const active = isActiveNow(r.horarios?.data);
+                            const service = serviceNow(r.horarios?.data);
+                            const closed = service?.state === 'closed';
                             const checked = selected.has(r.id);
                             return (
                                 <li key={r.id} className="flex items-center gap-2 py-1">
@@ -139,19 +141,18 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
                                         </span>
                                     </button>
                                     <button onClick={() => onOpenRoute(r)} className="flex-1 min-w-0 flex items-center gap-3 py-2 text-left rounded-xl active:opacity-70">
-                                        <RouteBadge code={r.codigo} color={r.color} size="md" inactive={active === false} />
+                                        <RouteBadge code={r.codigo} color={r.color} size="md" inactive={closed} />
                                         <span className="flex-1 min-w-0">
                                             <span className="flex items-center gap-1.5">
                                                 <span className="font-signage text-17 font-semibold truncate">{r.nombre}</span>
-                                                {active === true && <span className="live-dot shrink-0" aria-label="Operando ahora" />}
+                                                {service?.state === 'running' && <span className="live-dot shrink-0" aria-label="Operando ahora" />}
                                             </span>
                                             <span className="block text-12 text-muted-foreground truncate">
-                                                {active === false ? 'Fuera de horario · ' : ''}
-                                                {(r.horarios?.data || []).map((h) => `${h.convencion} ${formatClock(h.hora_inicio)}–${formatClock(h.hora_fin)}`).join(' · ') || r.tipoServicio}
+                                                {[systemName(r.tipoServicio), service && serviceLabel(service)].filter(Boolean).join(' · ')}
                                             </span>
                                         </span>
                                     </button>
-                                    {active !== false && (
+                                    {!closed && (
                                         <BusAlertButton stop={{ code: station.codigo, name: station.nombre }} route={{ code: r.codigo, name: r.nombre, color: r.color }} />
                                     )}
                                 </li>

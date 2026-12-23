@@ -1,4 +1,5 @@
 import type { RouteDetailNormalized } from '@/types/transit';
+import type { MapRoutes } from './useMapRoutes';
 
 /** A route as shown on the map: identity, the color it is drawn with, and its loaded detail. */
 export interface MapRoute {
@@ -25,6 +26,23 @@ export interface StoredMultiRoute {
     tipoServicio: string;
     color: string;
     originalColor: string;
+}
+
+export interface StopSelection {
+    routeKey: string;
+    stopIndex: number;
+}
+
+/** What the panel under the map gets, with one route or with several. */
+export interface RoutePanelProps {
+    data: MapRoutes;
+    snaps: number[];
+    snap: number;
+    onSnapChange: (snap: number) => void;
+    selection: StopSelection | null;
+    onStopClick: (routeKey: string, index: number) => void;
+    onCloseStop: () => void;
+    onBusClick: (routeKey: string, busId: string) => void;
 }
 
 export type ServiceLayerKind = 'recarga' | 'personalizacion';

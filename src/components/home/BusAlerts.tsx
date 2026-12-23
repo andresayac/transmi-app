@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import RouteBadge from '@/components/transit/RouteBadge';
 import { useLiveData } from '@/hooks/useLiveData';
 import type { BusAlertStatus } from '@/lib/busAlerts';
+import { stopHref } from '@/lib/routes';
 import { useAppStore, useHydrated } from '@/stores/app';
 
 /** The buses the rider asked to be told about, and how far they are. */
@@ -34,7 +35,7 @@ export default function BusAlerts() {
                     const next = data?.alerts.find((status) => status.id === alert.id)?.next ?? null;
                     return (
                         <li key={alert.id} className="flex items-center gap-1 pr-2">
-                            <Link href={`/mapa?estacion=${encodeURIComponent(alert.stop.code)}`} className="flex flex-1 min-w-0 items-center gap-3 py-3 pl-4">
+                            <Link href={stopHref(alert.stop.code)} prefetch={false} className="flex flex-1 min-w-0 items-center gap-3 py-3 pl-4">
                                 <RouteBadge code={alert.route.code} color={alert.route.color} size="md" />
                                 <span className="min-w-0">
                                     <span className="block font-signage text-18 font-semibold leading-tight truncate">{alert.stop.name}</span>

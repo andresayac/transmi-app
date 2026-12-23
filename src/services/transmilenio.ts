@@ -1,6 +1,6 @@
 import { api } from '@/lib/api';
 import type { RouteSearchResult } from '@/types/route';
-import type { Estacion, Parada, Troncal, ZonaOperacional } from '@/types/explorar';
+import type { Estacion, Troncal, ZonaOperacional } from '@/types/explorar';
 import type { CardBalance, PlanPlace } from '@/types/transit';
 
 const MINUTES = 60 * 1000;
@@ -20,9 +20,8 @@ function remember<T>(url: string, ttl: number): Promise<T> {
 
 const id = encodeURIComponent;
 
-/** Routes by code or destination. */
-export const searchRoutes = async (text: string) =>
-    (await remember<{ lista_rutas: RouteSearchResult[] }>(`/api/routes/search?search=${id(text)}`, 5 * MINUTES)).lista_rutas;
+/** Every route with its timetable. The service worker keeps a copy, so searching also works without signal. */
+export const getRoutes = async () => (await remember<{ routes: RouteSearchResult[] }>('/api/rutas', 60 * MINUTES)).routes;
 
 export const getTroncales = async () =>
     (await remember<{ lista_troncales: Troncal[] }>('/api/troncales', 60 * MINUTES)).lista_troncales;
@@ -40,9 +39,9 @@ export const getZones = async () =>
 export const getZoneRoutes = async (zoneId: string) =>
     (await remember<{ lista_rutas: RouteSearchResult[] }>(`/api/zonas/${id(zoneId)}/rutas`, 5 * MINUTES)).lista_rutas;
 
-/** Stations and stops by name, code or address. */
-export const searchStops = async (text: string) =>
-    (await remember<{ listParadas: Parada[] }>(`/api/paradas?search=${id(text)}`, 5 * MINUTES)).listParadas;
+/** The stations or stops closest to a place, nearest first: `{ stations }`. */
+export const nearbyUrl = (lat: number, lng: number, sistema: 'TransMilenio' | 'TransMiZonal', limit = 4) =>
+    `/api/stations/nearby?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&limit=${limit}&sistema=${sistema}`;
 
 /** Balance of a TuLlave card, or null when TransMilenio doesn't know the number. */
 export const getCardBalance = async (cardNumber: string) =>

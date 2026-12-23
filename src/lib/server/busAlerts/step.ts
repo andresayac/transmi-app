@@ -1,4 +1,5 @@
 import { BUS_ALERT_MAX_MS } from '@/lib/busAlerts';
+import { stopHref } from '@/lib/routes';
 import type { StopEta } from '@/types/transit';
 import type { PushMessage } from '../push';
 
@@ -45,7 +46,7 @@ export function startState(request: BusRequest, etas: StopEta[] | null, now: num
 export function stepBus(request: BusRequest, prev: BusWatchState, etas: StopEta[] | null, createdAt: number, now: number): { state: BusWatchState; push: PushMessage | null; done: boolean } {
     const { stop, route, lead } = request;
     // The same tag for all: what's new about a bus replaces what was said before
-    const say = (title: string, body: string): PushMessage => ({ title, body, tag: `bus-${stop.code}-${route.code}`, url: `/mapa?estacion=${encodeURIComponent(stop.code)}` });
+    const say = (title: string, body: string): PushMessage => ({ title, body, tag: `bus-${stop.code}-${route.code}`, url: stopHref(stop.code) });
     const toward = `${stop.name}, hacia ${route.name}`;
 
     const bus = closest((etas ?? []).filter((eta) => !prev.skip.includes(eta.label)));

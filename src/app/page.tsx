@@ -19,7 +19,8 @@ import AssistantOrb from '@/components/brand/AssistantOrb';
 import RouteBadge from '@/components/transit/RouteBadge';
 import { useAppStore, useHydrated } from '@/stores/app';
 import { bogotaNow } from '@/lib/schedule';
-import { ROUTE_COLORS } from '@/utils/constants';
+import { routeHref } from '@/lib/routes';
+import { comparisonHref, MANY_ROUTES, toCompare } from '@/stores/compare';
 
 function greeting(): string {
   const h = bogotaNow().getHours();
@@ -28,7 +29,7 @@ function greeting(): string {
   return 'Buenas noches';
 }
 
-/** v2 share links pointed at "/?ruta=…"; send them to the route on the map. */
+/** v2 share links pointed at "/?ruta=…"; send them to the route's page. */
 function LegacyShareRedirect() {
   const params = useSearchParams();
   const router = useRouter();
@@ -36,7 +37,7 @@ function LegacyShareRedirect() {
     const id = params.get('ruta');
     const codigo = params.get('codigo');
     if (id && codigo) {
-      router.replace(`/mapa?${new URLSearchParams({ id, codigo, nombre: params.get('nombre') || '' }).toString()}`);
+      router.replace(routeHref({ codigo, nombre: params.get('nombre') || '' }));
     }
   }, [params, router]);
   return null;
@@ -49,18 +50,7 @@ function FavoriteRoutes() {
   const detoursOf = useDetours(hydrated && favorites.length > 0);
   if (!hydrated || favorites.length === 0) return null;
 
-  const openAllOnMap = () => {
-    const mapped = favorites.slice(0, 8).map((f, i) => ({
-      id: f.id,
-      codigo: f.codigo,
-      nombre: f.nombre,
-      tipoServicio: f.tipo || '',
-      color: ROUTE_COLORS[i % ROUTE_COLORS.length],
-      originalColor: f.color || '#6b7280',
-    }));
-    sessionStorage.setItem('multiRoutes', JSON.stringify(mapped));
-    router.push('/mapa?multi=true');
-  };
+  const openAllOnMap = () => router.push(comparisonHref(favorites.slice(0, MANY_ROUTES).map((f) => toCompare({ ...f, tipoServicio: f.tipo }))));
 
   return (
     <section aria-label="Tus rutas">
@@ -76,7 +66,8 @@ function FavoriteRoutes() {
         {favorites.map((f) => (
           <Link
             key={f.id}
-            href={`/mapa?${new URLSearchParams({ id: f.id, nombre: f.nombre, codigo: f.codigo }).toString()}`}
+            href={routeHref(f)}
+            prefetch={false}
             className="flex items-center gap-2.5 h-14 pl-2.5 pr-4 rounded-2xl border border-border hover:bg-accent active:scale-[0.97] transition shrink-0"
           >
             <RouteBadge code={f.codigo} color={f.color} size="md" />

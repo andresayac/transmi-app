@@ -12,7 +12,7 @@ import Segmented from '@/components/ui/Segmented';
 import { planHref } from '@/components/home/PlannerHero';
 import { useToast } from '@/components/ui/Toast';
 import { SavedPlace, TextSize, ThemePref, useAppStore, useHydrated } from '@/stores/app';
-import { shareRoute } from '@/utils/share';
+import { routeShare, shareLink } from '@/utils/share';
 import { ROUTE_COLORS } from '@/utils/constants';
 import type { Detour, PlanPlace } from '@/types/transit';
 import { cn } from '@/lib/utils';
@@ -275,7 +275,7 @@ export default function GuardadosPage() {
                                             </span>
                                         </button>
                                         <button
-                                            onClick={async () => { const r = await shareRoute(f); if (r.success && r.method === 'clipboard') toast.show('Enlace copiado', 'success'); }}
+                                            onClick={async () => { if ((await shareLink(routeShare(f))) === 'copied') toast.show('Enlace copiado', 'success'); }}
                                             className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-accent" aria-label={`Compartir ${f.codigo}`}
                                         >
                                             <Share2 className="w-[17px] h-[17px] text-muted-foreground" />

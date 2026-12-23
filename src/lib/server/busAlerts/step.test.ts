@@ -18,7 +18,7 @@ describe('"avísame cuando venga mi bus"', () => {
         expect(waiting).toMatchObject({ push: null, done: false, state: { next: 7 } });
         const { push, done } = next(waiting.state, [eta('T1', 5)], T0 + min(7));
         expect(done).toBe(true);
-        expect(push).toEqual({ title: 'Tu B13 llega en unos 5 min', body: 'Calle 72, hacia Portal Norte. Bus T1.', tag: 'bus-TM0110-B13', url: '/mapa?estacion=TM0110' });
+        expect(push).toEqual({ title: 'Tu B13 llega en unos 5 min', body: 'Calle 72, hacia Portal Norte. Bus T1.', tag: 'bus-TM0110-B13', url: '/estacion/TM0110' });
     });
 
     it('is about the next one when a bus was already too close', () => {

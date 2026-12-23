@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, CreditCard, IdCard, Layers, Library, LocateFixed, Moon, Sun, SunMoon, X } from 'lucide-react';
 import { useAppStore, useHydrated } from '@/stores/app';
+import { comparisonHref, toCompare } from '@/stores/compare';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { useToast } from '@/components/ui/Toast';
 import { isDarkPreset, lightPresetFor, MapLightPref } from '@/lib/mapbox';
@@ -221,9 +222,8 @@ function MapScreen() {
                 <CatalogPanel
                     onClose={() => setCatalogOpen(false)}
                     onSelectRoutes={(routes) => {
-                        sessionStorage.setItem('multiRoutes', JSON.stringify(routes));
                         setCatalogOpen(false);
-                        router.push(`/mapa?multi=true&t=${routes.map((r) => r.id).join('-')}`);
+                        router.push(comparisonHref(routes.map(toCompare)));
                     }}
                 />
             )}

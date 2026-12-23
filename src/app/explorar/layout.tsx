@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-    title: 'Explorar rutas y estaciones',
+    title: 'Explorar',
     description: 'Rutas, troncales, estaciones y puntos de recarga de Bogotá',
 };
 
