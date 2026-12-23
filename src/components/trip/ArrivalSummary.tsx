@@ -5,6 +5,8 @@ import type { ActiveTrip, TripLog } from '@/stores/app';
 import { formatDistance } from '@/lib/geo';
 import RouteBadge from '@/components/transit/RouteBadge';
 import SystemStripe from '@/components/brand/SystemStripe';
+import { stopLabel } from '@/components/plan/utils';
+import { TellArrival } from './TellContact';
 
 /** Car emissions avoided, rough: ~0.12 kg CO₂ per km for a city car vs. a shared bus seat. */
 const CO2_KG_PER_KM = 0.12;
@@ -44,6 +46,7 @@ export default function ArrivalSummary({ trip, log, onDone, onShare }: { trip: A
                 </dl>
                 <p className="mt-2 text-11 text-muted-foreground">El CO₂ es un estimado frente a hacer el mismo recorrido en carro particular.</p>
 
+                <TellArrival destination={stopLabel(trip.to.name).station} />
                 <div className="mt-5 flex gap-2">
                     <button type="button" onClick={onShare} className="w-12 h-12 rounded-full bg-secondary flex items-center justify-center active:scale-95" aria-label="Compartir viaje">
                         <Share2 className="w-5 h-5" />

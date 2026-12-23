@@ -1,15 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { BusFront, Check, Copy, Loader2, Share2, ShieldCheck, X } from 'lucide-react';
 import type { ActiveTrip } from '@/stores/app';
 import { useAppStore } from '@/stores/app';
-import { api } from '@/lib/api';
-import { buildSharedTrip, packTrip, shareUrl, shortShareUrl, type ShareSnapshot } from '@/lib/tripShare';
-import { atClock, bogotaClock } from '@/lib/schedule';
 import RouteBadge from '@/components/transit/RouteBadge';
-import { stopLabel } from '@/components/plan/utils';
 import type { MyBus } from './useMyBus';
+import type { ShareLink } from './useShareLink';
 import { reportShare } from './useShareRelay';
 
 interface ShareTripSheetProps {
@@ -17,53 +15,25 @@ interface ShareTripSheetProps {
     currentLeg: number;
     /** Expected arrival, epoch ms */
     etaMs: number | null;
+    /** The bus the rider is on, when it's known */
     bus: MyBus | null;
+    link: ShareLink;
     onClose: () => void;
 }
 
 /**
  * "Sigue mi viaje": a short link anyone can open to watch the bus the rider is
- * on (and the next one after a transfer) and the expected arrival. The link is
- * created as soon as the sheet opens, so sharing happens right on the tap
- * (iOS only allows the share sheet during the tap itself).
+ * on (and the next one after a transfer) and the expected arrival.
  */
-export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, onClose }: ShareTripSheetProps) {
+export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, link, onClose }: ShareTripSheetProps) {
     const shareName = useAppStore((s) => s.settings.shareName);
     const updateSettings = useAppStore((s) => s.updateSettings);
-    const setTripShare = useAppStore((s) => s.setTripShare);
+    const hasContact = useAppStore((s) => s.trustedContact !== null);
     const [name, setName] = useState(shareName);
     const [copied, setCopied] = useState(false);
-    // The short link couldn't be created: share the whole trip in a #link instead
-    const [shortFailed, setShortFailed] = useState(false);
 
     const leg = trip.itinerary.legs[currentLeg];
-    const riding = leg?.mode === 'TRANSIT' && leg.line;
-    const destination = stopLabel(trip.to.name).station;
-    const etaText = etaMs ? atClock(bogotaClock(etaMs)) : null;
-    const snapshot = (): ShareSnapshot => ({ currentLeg, etaMs: etaMs ?? Date.now(), bus: riding ? bus?.label : null, by: name });
-
-    // Create the short link once per trip; sharing again reuses it
-    const shareId = trip.share?.id;
-    useEffect(() => {
-        if (shareId) return;
-        let cancelled = false;
-        api<{ id: string; key: string }>('/api/sigue', {
-            body: { trip: buildSharedTrip(trip, { currentLeg, etaMs: etaMs ?? Date.now(), bus: riding ? bus?.label : null, by: shareName }) },
-        })
-            .then((created) => { if (!cancelled) setTripShare({ ...created, from: currentLeg }); })
-            .catch(() => { if (!cancelled) setShortFailed(true); });
-        return () => { cancelled = true; };
-        // Created once, with what's known when the sheet opens; later changes travel as reports
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [shareId]);
-
-    const creating = !shareId && !shortFailed;
-    /** Built on the tap: the long link carries the trip as it is at that moment. */
-    const link = () => (shareId ? shortShareUrl(shareId) : shortFailed ? shareUrl(packTrip(trip, snapshot())) : '');
-
-    const message = riding
-        ? `Voy en la ${leg.line!.code} hacia ${leg.line!.longName || leg.line!.name}. Llego a ${destination}${etaText ? ` aprox. ${etaText}` : ''}. ${bus ? 'Sigue mi bus en vivo' : 'Sigue mi viaje'}:`
-        : `Voy en camino a ${destination}${etaText ? `, llego aprox. ${etaText}` : ''}. Sigue mi viaje:`;
+    const { creating, long, message } = link;
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -76,11 +46,11 @@ export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, onClose }
         const clean = name.trim();
         if (clean === shareName) return;
         updateSettings({ shareName: clean });
-        if (trip.share) reportShare(trip.share, { leg: currentLeg, bus: riding ? bus?.label ?? null : null, eta: etaMs, by: clean });
+        if (trip.share) reportShare(trip.share, { leg: currentLeg, bus: bus?.label ?? null, eta: etaMs, by: clean });
     };
 
     const share = async () => {
-        const url = link();
+        const url = link.url(name);
         if (!url) return;
         remember();
         try {
@@ -96,7 +66,7 @@ export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, onClose }
     };
 
     const copy = async () => {
-        const url = link();
+        const url = link.url(name);
         if (!url) return;
         remember();
         try {
@@ -122,16 +92,16 @@ export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, onClose }
 
                 {/* What the other person will see */}
                 <div className="mt-4 rounded-2xl border border-border p-4">
-                    {riding && bus ? (
+                    {leg?.line && bus ? (
                         <div className="flex items-center gap-3">
                             <span className="relative w-10 h-10 shrink-0 rounded-full flex items-center justify-center bg-foreground text-background">
                                 <BusFront className="w-5 h-5" />
                                 <span className="absolute -right-0.5 -top-0.5 live-dot" />
                             </span>
                             <div className="min-w-0">
-                                <p className="text-15 font-semibold flex items-center gap-2">Vas en el bus {bus.label} <RouteBadge code={leg.line!.code} color={leg.line!.color} size="xs" /></p>
+                                <p className="text-15 font-semibold flex items-center gap-2">Vas en el bus {bus.label} <RouteBadge code={leg.line.code} color={leg.line.color} size="xs" /></p>
                                 <p className="text-13 text-muted-foreground">
-                                    {shortFailed ? 'Quien abra el enlace verá este bus moverse en vivo.' : 'Verán este bus en vivo, y el siguiente si haces transbordo.'}
+                                    {long ? 'Quien abra el enlace verá este bus moverse en vivo.' : 'Verán este bus en vivo, y el siguiente si haces transbordo.'}
                                 </p>
                             </div>
                         </div>
@@ -141,7 +111,7 @@ export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, onClose }
                                 <BusFront className="w-5 h-5 text-muted-foreground" />
                             </span>
                             <p className="text-13 text-muted-foreground">
-                                {shortFailed
+                                {long
                                     ? 'Verán tu ruta y la hora estimada de llegada.'
                                     : 'Verán tu ruta y la hora estimada. Cuando TransMi reconozca tu bus, también en los transbordos, lo verán moverse en vivo.'}
                             </p>
@@ -164,7 +134,7 @@ export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, onClose }
                 <p className="mt-4 rounded-xl bg-secondary px-3.5 py-3 text-14 leading-snug">
                     {message}{' '}
                     <span className="text-muted-foreground break-all">
-                        {creating ? 'creando enlace…' : shareId ? shortShareUrl(shareId).replace(/^https?:\/\//, '') : `${window.location.host}/sigue#…`}
+                        {creating ? 'creando enlace…' : long ? `${window.location.host}/sigue#…` : link.url(name).replace(/^https?:\/\//, '')}
                     </span>
                 </p>
 
@@ -190,10 +160,15 @@ export default function ShareTripSheet({ trip, currentLeg, etaMs, bus, onClose }
 
                 <p className="mt-3 flex items-start gap-1.5 text-12 text-muted-foreground">
                     <ShieldCheck className="w-3.5 h-3.5 mt-px shrink-0" />
-                    {shortFailed
+                    {long
                         ? 'El enlace muestra el bus y tu destino, nunca de dónde saliste ni la ubicación de tu celular. No se guarda en ningún servidor.'
                         : 'El enlace muestra el bus y tu destino, nunca de dónde saliste ni la ubicación de tu celular. Para seguir tus transbordos, TransMi solo recibe en qué bus vas, y borra el viaje a los 3 días.'}
                 </p>
+                {!hasContact && (
+                    <p className="mt-3 text-13 text-muted-foreground">
+                        ¿Siempre le avisas a la misma persona? <Link href="/ajustes#contacto" className="font-semibold text-foreground underline underline-offset-4">Guárdala como contacto de confianza</Link>
+                    </p>
+                )}
             </div>
         </div>
     );

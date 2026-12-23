@@ -9,11 +9,13 @@ import ArrivalSummary from './ArrivalSummary';
 import CurrentLeg from './CurrentLeg';
 import NextLegs from './NextLegs';
 import ShareTripSheet from './ShareTripSheet';
+import { TellContact } from './TellContact';
 import TripControls, { EndTrip } from './TripControls';
 import TripMap from './TripMap';
 import { useAnnouncements } from './useAnnouncements';
 import { useLockAlerts } from './useLockAlerts';
 import { useMyBus } from './useMyBus';
+import { useShareLink } from './useShareLink';
 import { reportShare, useShareRelay } from './useShareRelay';
 import { useTripProgress } from './useTripProgress';
 
@@ -47,6 +49,9 @@ export default function TripView({ trip, demo, speed, finished, onArrived, onEnd
     useAnnouncements(trip, progress, finished, lockAlerts, onArrived);
     // Shared trip: tell the follower's page about transfers, the bus and the end of the trip
     useShareRelay(trip.share, { leg: track.legIndex, bus, eta: etaMs, ended: finished });
+    // With a trusted contact the link is made right away: their message is ready from the start
+    const tells = useAppStore((s) => s.trustedContact !== null) && !demo && !finished;
+    const link = useShareLink(trip, { currentLeg: track.legIndex, etaMs, bus }, tells || shareOpen);
 
     const endTrip = () => {
         if (trip.share) reportShare(trip.share, { leg: track.legIndex, bus: null, eta: null, ended: true }, true);
@@ -124,6 +129,7 @@ export default function TripView({ trip, demo, speed, finished, onArrived, onEnd
                                     alarmStops={alarmStops}
                                 />
                             </div>
+                            {tells && <div className="mt-4"><TellContact link={link} /></div>}
                             <NextLegs legs={legs.slice(track.legIndex + 1)} />
                             <TripControls riding={riding} bus={bus} lockAlerts={demo ? null : lockAlerts} onShare={() => setShareOpen(true)} />
                             <EndTrip onEnd={endTrip} />
@@ -133,7 +139,7 @@ export default function TripView({ trip, demo, speed, finished, onArrived, onEnd
             </div>
 
             {shareOpen && !finished && (
-                <ShareTripSheet trip={trip} currentLeg={track.legIndex} etaMs={etaMs} bus={myBus} onClose={() => setShareOpen(false)} />
+                <ShareTripSheet trip={trip} currentLeg={track.legIndex} etaMs={etaMs} bus={riding ? myBus : null} link={link} onClose={() => setShareOpen(false)} />
             )}
         </div>
     );

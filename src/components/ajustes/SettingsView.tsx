@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import VoicePicker from '@/components/places/VoicePicker';
 import Segmented from '@/components/ui/Segmented';
 import Switch from '@/components/ui/Switch';
@@ -9,6 +10,7 @@ import { usePush } from '@/hooks/usePush';
 import { phoneAsksToSaveData, useDataSaver } from '@/lib/dataSaver';
 import { type TextSize, type ThemePref, useAppStore } from '@/stores/app';
 import SettingRow, { SettingLink } from './SettingRow';
+import TrustedContactRow from './TrustedContactRow';
 
 /** Alerts with TransMi closed: needs notification permission (asked on the tap) and, on iPhone, the installed app. */
 function LockAlertsRow() {
@@ -55,6 +57,11 @@ export default function SettingsView() {
     const clearTrips = useAppStore((s) => s.clearTrips);
     const saving = useDataSaver();
     const { state: install } = useInstall();
+
+    // Links to one of these (/ajustes#contacto): what's saved on the phone wasn't read yet when the page opened
+    useEffect(() => {
+        if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+    }, []);
     const erase = 'h-10 rounded-full border border-border px-4 text-13 font-medium transition hover:bg-accent active:scale-95';
 
     return (
@@ -83,6 +90,7 @@ export default function SettingsView() {
                     <Segmented label="Paradas antes del aviso" value={String(settings.alarmStops)} onChange={(v) => update({ alarmStops: Number(v) })} options={[{ value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3' }]} />
                 </SettingRow>
                 <LockAlertsRow />
+                <TrustedContactRow />
             </Group>
 
             <Group title="La app">

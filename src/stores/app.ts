@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Itinerary, PlanPlace } from '@/types/transit';
 import type { ShareHandle } from '@/lib/tripShare';
+import type { TrustedContact } from '@/lib/contact';
 import { isTripOpen } from '@/lib/trip';
 import { api } from '@/lib/api';
 import { type BusAlert, isBusAlertOpen, isSameBus, MAX_BUS_ALERTS } from '@/lib/busAlerts';
@@ -94,6 +95,8 @@ interface AppState {
     trips: TripLog[];
     activeTrip: ActiveTrip | null;
     pinnedStops: PinnedStop[];
+    /** Who to tell about each trip (see lib/contact.ts) */
+    trustedContact: TrustedContact | null;
     /** Buses the server tells this phone about (see lib/busAlerts.ts) */
     busAlerts: BusAlert[];
     cardNumber: string;
@@ -120,6 +123,7 @@ interface AppState {
     setTripAlerts: (alerts: { id: string; key: string } | undefined) => void;
     pinStop: (stop: PinnedStop) => void;
     unpinStop: (codigo: string) => void;
+    setTrustedContact: (contact: TrustedContact | null) => void;
     /** One per route and stop: asking again replaces it */
     saveBusAlert: (alert: BusAlert) => void;
     /** The rider no longer wants it: the server forgets it too */
@@ -166,6 +170,7 @@ export const useAppStore = create<AppState>()(
             trips: [],
             activeTrip: null,
             pinnedStops: [],
+            trustedContact: null,
             busAlerts: [],
             cardNumber: '',
             lastBalance: null,
@@ -239,6 +244,8 @@ export const useAppStore = create<AppState>()(
                 set((s) => ({ pinnedStops: [...s.pinnedStops, stop].slice(-4) }));
             },
             unpinStop: (codigo) => set((s) => ({ pinnedStops: s.pinnedStops.filter((p) => p.codigo !== codigo) })),
+
+            setTrustedContact: (trustedContact) => set({ trustedContact }),
 
             saveBusAlert: (alert) => set((s) => ({
                 busAlerts: [alert, ...s.busAlerts.filter((a) => !isSameBus(a, alert))].slice(0, MAX_BUS_ALERTS),
