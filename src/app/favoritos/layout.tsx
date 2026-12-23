@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-    title: 'Guardados y ajustes',
+    title: 'Guardados',
     description: 'Tus lugares, rutas guardadas y ajustes de TransMi',
 };
 

@@ -102,17 +102,20 @@ interface AppState {
 
     addFavorite: (route: { id: string; codigo: string; nombre: string; tipo?: string; tipoServicio?: string; color?: string }) => void;
     removeFavorite: (id: string) => void;
-    clearFavorites: () => void;
+    moveFavorite: (id: string, by: -1 | 1) => void;
     addSearch: (term: string) => void;
     removeSearch: (term: string) => void;
     clearSearches: () => void;
     setHome: (place: PlanPlace | null) => void;
     setWork: (place: PlanPlace | null) => void;
     savePlace: (place: PlanPlace, label: string) => void;
+    changePlace: (id: string, place: PlanPlace, label: string) => void;
     removePlace: (id: string) => void;
+    movePlace: (id: string, by: -1 | 1) => void;
     pushRecentPlace: (place: PlanPlace) => void;
     startTrip: (trip: Omit<ActiveTrip, 'startedAt'>) => void;
     endTrip: (completed: boolean) => void;
+    clearTrips: () => void;
     setTripShare: (share: ShareHandle) => void;
     setTripAlerts: (alerts: { id: string; key: string } | undefined) => void;
     pinStop: (stop: PinnedStop) => void;
@@ -128,6 +131,15 @@ interface AppState {
 }
 
 const STORAGE_KEY = 'transmi-store';
+
+/** The list with one item a place up or down; the same when it's already at that end. */
+function moved<T extends { id: string }>(list: T[], id: string, by: -1 | 1): T[] {
+    const from = list.findIndex((item) => item.id === id), to = from + by;
+    if (from < 0 || to < 0 || to >= list.length) return list;
+    const next = [...list];
+    [next[from], next[to]] = [next[to], next[from]];
+    return next;
+}
 
 function readLegacy<T>(key: string, fallback: T): T {
     try {
@@ -176,7 +188,7 @@ export const useAppStore = create<AppState>()(
                 }));
             },
             removeFavorite: (id) => set((s) => ({ favorites: s.favorites.filter((f) => f.id !== id) })),
-            clearFavorites: () => set({ favorites: [] }),
+            moveFavorite: (id, by) => set((s) => ({ favorites: moved(s.favorites, id, by) })),
 
             addSearch: (term) => {
                 const t = term.trim();
@@ -189,7 +201,9 @@ export const useAppStore = create<AppState>()(
             setHome: (place) => set({ home: place ? { ...place, id: 'home', label: 'Casa', kind: 'home' } : null }),
             setWork: (place) => set({ work: place ? { ...place, id: 'work', label: 'Trabajo', kind: 'work' } : null }),
             savePlace: (place, label) => set((s) => ({ savedPlaces: [{ ...place, id: uid(), label, kind: 'saved' as const }, ...s.savedPlaces].slice(0, 20) })),
+            changePlace: (id, place, label) => set((s) => ({ savedPlaces: s.savedPlaces.map((p) => (p.id === id ? { ...place, id, label, kind: 'saved' as const } : p)) })),
             removePlace: (id) => set((s) => ({ savedPlaces: s.savedPlaces.filter((p) => p.id !== id) })),
+            movePlace: (id, by) => set((s) => ({ savedPlaces: moved(s.savedPlaces, id, by) })),
             pushRecentPlace: (place) => {
                 if (place.kind === 'gps') return;
                 set((s) => ({ recentPlaces: [place, ...s.recentPlaces.filter((p) => !samePlace(p, place))].slice(0, 8) }));
@@ -215,6 +229,7 @@ export const useAppStore = create<AppState>()(
                 }
                 set({ activeTrip: null });
             },
+            clearTrips: () => set({ trips: [] }),
 
             setTripShare: (share) => set((s) => (s.activeTrip ? { activeTrip: { ...s.activeTrip, share } } : {})),
             setTripAlerts: (alerts) => set((s) => (s.activeTrip ? { activeTrip: { ...s.activeTrip, alerts } } : {})),

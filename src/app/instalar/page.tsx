@@ -122,7 +122,7 @@ export default function InstalarPage() {
                         ))}
                     </ul>
                     <p className="mt-3 text-13 text-muted-foreground">
-                        Sin internet no hay buses en vivo, mapa ni viajes nuevos. Los avisos se encienden en <Link href="/favoritos#ajustes" className="underline underline-offset-4 text-foreground">Ajustes</Link>.
+                        Sin internet no hay buses en vivo, mapa ni viajes nuevos. Los avisos se encienden en <Link href="/ajustes" className="underline underline-offset-4 text-foreground">Ajustes</Link>.
                     </p>
                 </section>
 

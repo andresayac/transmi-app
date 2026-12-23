@@ -9,7 +9,7 @@ const CHECK_EVERY_MS = 30 * 60 * 1000;
 const ANSWER_MS = 2000;
 
 /** Where nobody is in the middle of something. */
-const SHOWN_ON = ['/', '/favoritos'];
+const SHOWN_ON = ['/', '/favoritos', '/ajustes'];
 
 /** Which build a worker belongs to; null if it's one from before workers could tell. */
 function buildOf(worker: ServiceWorker): Promise<string | null> {

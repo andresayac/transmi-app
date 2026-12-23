@@ -18,7 +18,7 @@ const DATA = `transmi-data-${BUILD}`;
 const OFFLINE = '/offline';
 /** Without these there's nothing to open: if they can't be saved, the previous worker stays */
 const ESSENTIAL = [OFFLINE, '/', '/viaje'];
-const SHELL = ['/planear', '/explorar', '/favoritos'];
+const SHELL = ['/planear', '/explorar', '/favoritos', '/ajustes'];
 
 const CATALOG_API = /^\/api\/(rutas|stations|troncales|zonas|puntos|info|routes\/detail)$/;
 const CATALOG_FRESH_MS = 24 * 60 * 60 * 1000;
