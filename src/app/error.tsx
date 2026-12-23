@@ -3,7 +3,7 @@
 import { TriangleAlert } from 'lucide-react';
 import MessagePage, { messageAction } from '@/components/layout/MessagePage';
 
-/** A screen that broke while drawing. The navigation bar stays, outside of it. */
+/** A screen that broke while drawing. If it had the navigation bar, the bar stays. */
 export default function ErrorPage() {
     return (
         <MessagePage icon={TriangleAlert} title="Algo falló en esta pantalla" text="Fue un error de TransMi. Tus lugares, tus rutas y tu viaje siguen guardados en este dispositivo.">
