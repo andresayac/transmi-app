@@ -15,6 +15,8 @@ test.beforeEach(async ({ page, context, api }) => {
     await context.grantPermissions(['notifications']);
     // The tests run without the service worker, and no browser in them has a push service behind
     await page.addInitScript(() => {
+        // The reduced Chromium that Playwright downloads says "denied" even with the permission given
+        Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
         const subscription = { toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/prueba', keys: { p256dh: 'x', auth: 'y' } }) };
         const ready = Promise.resolve({ pushManager: { getSubscription: async () => null, subscribe: async () => subscription } });
         Object.defineProperty(ServiceWorkerContainer.prototype, 'ready', { get: () => ready });
