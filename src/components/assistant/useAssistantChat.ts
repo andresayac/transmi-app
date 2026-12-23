@@ -58,7 +58,8 @@ function toTurns(messages: UiMessage[]): ChatTurn[] {
         .map((m) => ({ role: m.role, content: m.content }));
 }
 
-export function useAssistantChat(getContext: () => AssistantContext) {
+/** `getContext`: what goes with a question, from what the rider has written in this conversation. */
+export function useAssistantChat(getContext: (written: string) => AssistantContext) {
     const [messages, setMessages] = useState<UiMessage[]>([]);
     const [streaming, setStreaming] = useState(false);
     const [notConfigured, setNotConfigured] = useState(false);
@@ -109,7 +110,7 @@ export function useAssistantChat(getContext: () => AssistantContext) {
             const res = await fetch('/api/asistente', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ messages: toTurns(history), context: contextRef.current() }),
+                body: JSON.stringify({ messages: toTurns(history), context: contextRef.current(history.filter((m) => m.role === 'user').map((m) => m.content).join('\n')) }),
                 signal: ctrl.signal,
             });
 

@@ -19,7 +19,7 @@ const placeSchema = z.object({
     lng: z.number().min(-180).max(180),
     detail: z.string().max(300).optional(),
     kind: z.string().max(20).optional(),
-}).nullable().optional();
+});
 
 const bodySchema = z.object({
     messages: z.array(z.object({
@@ -29,8 +29,9 @@ const bodySchema = z.object({
     context: z.object({
         lat: z.number().min(-90).max(90).optional(),
         lng: z.number().min(-180).max(180).optional(),
-        home: placeSchema,
-        work: placeSchema,
+        home: placeSchema.nullable().optional(),
+        work: placeSchema.nullable().optional(),
+        places: z.array(z.object({ label: z.string().max(100), place: placeSchema })).max(5).optional(),
     }).optional(),
 });
 
@@ -95,6 +96,7 @@ export async function POST(request: Request) {
             lng: context?.lng,
             home: context?.home ? { ...context.home, kind: 'home' } : null,
             work: context?.work ? { ...context.work, kind: 'work' } : null,
+            places: context?.places?.map(({ label, place }) => ({ label, place: { ...place, kind: 'saved' } })),
         },
         emit,
         signal: abort.signal,

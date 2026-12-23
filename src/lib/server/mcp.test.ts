@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createMcpServer } from './mcp';
+import { buildContextBlock } from './assistant/prompt';
 import { createTools } from './assistant/tools';
 import type { AssistantCard, AssistantEvent } from '@/components/assistant/types';
 import type { Itinerary } from '@/types/transit';
@@ -13,6 +14,12 @@ const CARD = '1234567890123456';
 vi.mock('@/lib/server/transit', () => ({
     planTrip: vi.fn(async () => [{ durationMin: 42, walkMeters: 300, transfers: 1, tags: [], legs: [] } as unknown as Itinerary]),
     getFare: vi.fn(async () => 3550),
+    findStations: vi.fn(async () => [{ id: '2', codigo: 'TM0002', nombre: 'Calle 72' }]),
+    routesAtStation: vi.fn(async () => [
+        { id: '282', codigo: 'B13', nombre: 'Portal Norte', color: '#80BA27' },
+        { id: '1', codigo: '143', nombre: 'Germania', color: '#00608B' },
+        { id: '2', codigo: '143', nombre: 'Las Acacias', color: '#00608B' },
+    ]),
     getDetours: vi.fn(async () => [
         { id: '1', since: Date.parse('2026-11-05T12:19:00Z'), from: 'Br. El Satélite', to: 'Br. Santa Librada', codes: ['H712'], routes: [{ id: '940', code: 'H712', name: 'El Uval', stops: [] }] },
     ]),
@@ -69,7 +76,10 @@ const trip = {
 describe('MCP server', () => {
     it('offers the assistant tools, read-only', async () => {
         const { tools } = await (await connect()).listTools();
-        expect(tools.map((t) => t.name)).toEqual(createTools(() => { }, {}).map((t) => t.name));
+        const names = tools.map((t) => t.name);
+        const inApp = createTools(() => { }, {}).map((t) => t.name);
+        // The ones that leave something ready on the phone have no use outside the app, and go last
+        expect(inApp).toEqual([...names, 'guardar_lugar', 'avisar_bus']);
         for (const tool of tools) {
             expect(tool.annotations?.readOnlyHint).toBe(true);
             expect(tool.inputSchema.type).toBe('object');
@@ -128,6 +138,40 @@ describe('MCP server', () => {
         expect(vi.mocked(planTrip).mock.lastCall?.[2]).toEqual({ date: '2026-11-06', time: '09:40', arriveBy: true });
         expect((cards[0] as { when?: unknown }).when).toEqual({ date: '2026-11-06', time: '09:40', llegar: '1' });
         expect(JSON.parse(answer).aviso).toContain('Ninguna opción llega a las 9:40');
+    });
+
+    /** The tools as the app has them, with the cards they leave */
+    function inApp() {
+        const cards: AssistantCard[] = [];
+        const tools = createTools((e: AssistantEvent) => { if (e.type === 'card') cards.push(e.card); }, {});
+        return { cards, run: (name: string, input: object) => tools.find((t) => t.name === name)!.run(input) };
+    }
+
+    it('leaves a place ready to be saved, and says that it is not saved yet', async () => {
+        const { cards, run } = inApp();
+        const lugar = { nombre: 'Cra. 7 # 72-41', lat: 4.6565, lng: -74.0566 };
+        expect(await run('guardar_lugar', { lugar, como: 'trabajo' })).toMatch(/^Todavía no está guardado.*"Guardar como Trabajo"/);
+        await run('guardar_lugar', { lugar, como: 'lugar', etiqueta: 'Gimnasio' });
+        const place = { name: lugar.nombre, lat: lugar.lat, lng: lugar.lng };
+        expect(cards).toEqual([{ kind: 'save-place', place, as: 'work', label: lugar.nombre }, { kind: 'save-place', place, as: 'place', label: 'Gimnasio' }]);
+    });
+
+    it('leaves a bus alert ready, asking which way when there are two', async () => {
+        const { cards, run } = inApp();
+        const ask = (more: object) => run('avisar_bus', { estacion: 'Calle 72', ...more });
+        expect(await ask({ ruta: 'b13' })).toMatch(/^El aviso todavía no está activo/);
+        expect(cards).toEqual([{ kind: 'bus-alert', stop: { code: 'TM0002', name: 'Calle 72' }, route: { code: 'B13', name: 'Portal Norte', color: '#80BA27' } }]);
+        expect(JSON.parse(await ask({ ruta: '143' })).destinos).toEqual(['Germania', 'Las Acacias']);
+        expect(cards).toHaveLength(1);
+        await ask({ ruta: '143', destino: 'las acacias' });
+        expect(cards[1]).toMatchObject({ route: { code: '143', name: 'Las Acacias' } });
+        expect(JSON.parse(await ask({ ruta: 'K23' }))).toEqual({ nota: 'La K23 no para en Calle 72.', rutas_que_paran: ['B13', '143'] });
+    });
+
+    it('tells the model where the places it was asked about are', () => {
+        const block = buildContextBlock({ home: null, places: [{ label: 'Gimnasio', place: { name: 'Cl. 80 # 60-10', lat: 4.68, lng: -74.08 } }] });
+        expect(block).toContain('Lugar guardado "Gimnasio": Cl. 80 # 60-10 — 4.68000, -74.08000');
+        expect(block).toContain('Casa: no guardado');
     });
 
     it('tells the model when to leave and when the trip arrives', async () => {

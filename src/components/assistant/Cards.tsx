@@ -20,6 +20,7 @@ import {
     Sun,
     TrainFront,
 } from 'lucide-react';
+import { BusAlertCard, SavePlaceCard } from './ActionCards';
 import type { AssistantCard } from './types';
 import type { PlanPlace, ServicePoint, WeatherNow } from '@/types/transit';
 import { useAppStore } from '@/stores/app';
@@ -302,6 +303,10 @@ export default function AssistantCardView({ card }: { card: AssistantCard }) {
             return <PlacesCard card={card} />;
         case 'weather':
             return <WeatherCard weather={card.weather} />;
+        case 'save-place':
+            return <SavePlaceCard card={card} />;
+        case 'bus-alert':
+            return <BusAlertCard card={card} />;
         case 'arrivals':
             return (
                 <div className="space-y-2">

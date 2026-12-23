@@ -24,6 +24,8 @@ import {
     searchRoutes,
 } from '@/lib/server/transit';
 import { getSharedTrip, SHARE_ID } from '@/lib/server/sharedTrips';
+import { colorForRouteCode } from '@/lib/color';
+import { sameDirection } from '@/lib/direction';
 import { formatDistance } from '@/lib/geo';
 import { tripsLeft } from '@/lib/balance';
 import { reportedAt } from '@/lib/detours';
@@ -570,9 +572,57 @@ export function createTools(emit: Emit, ctx: AssistantContext, { appOrigin }: To
             }),
     });
 
+    const guardarLugar = defineTool({
+        name: 'guardar_lugar',
+        description:
+            'Deja listo un lugar para guardarlo como Casa, como Trabajo o entre los lugares del usuario. Muestra una tarjeta con el botón: el usuario lo confirma con un toque. Si no tienes las coordenadas, primero usa buscar_lugar.',
+        inputSchema: z.object({
+            lugar: placeSchema.describe('El lugar, con el nombre o la dirección que devolvió buscar_lugar'),
+            como: z.enum(['casa', 'trabajo', 'lugar']).describe('"casa" o "trabajo" si el usuario lo dijo; si no, "lugar"'),
+            etiqueta: z.string().max(40).optional().describe('Cómo lo llama el usuario, p. ej. "Gimnasio" o "Donde mi abuela". Solo con "lugar"'),
+        }),
+        run: (input, callId) =>
+            track(emit, 'guardar_lugar', `Preparando "${input.etiqueta || input.lugar.nombre}"…`, callId, async () => {
+                const as = ({ casa: 'home', trabajo: 'work', lugar: 'place' } as const)[input.como];
+                const place: PlanPlace = { name: input.lugar.nombre, lat: input.lugar.lat, lng: input.lugar.lng };
+                emit({ type: 'card', card: { kind: 'save-place', place, as, label: input.etiqueta?.trim() || input.lugar.nombre.slice(0, 40) } });
+                return `Todavía no está guardado. La app muestra una tarjeta con el botón "${{ home: 'Guardar como Casa', work: 'Guardar como Trabajo', place: 'Guardar este lugar' }[as]}": dile al usuario que lo toque.`;
+            }),
+    });
+
+    const avisarBus = defineTool({
+        name: 'avisar_bus',
+        description:
+            'Deja listo un aviso para cuando se acerque un bus de una ruta a una estación o paradero ("avísame cuando venga el B13 en la Calle 72"). Muestra una tarjeta: el usuario elige con cuántos minutos de anticipación y lo activa.',
+        inputSchema: z.object({
+            estacion: z.string().min(2).max(100).describe('Nombre de la estación o paradero donde el usuario espera'),
+            ruta: z.string().min(1).max(20).describe('Código de la ruta, p. ej. "B13"'),
+            destino: z.string().max(120).optional().describe('Hacia dónde va, si la ruta pasa por ahí en los dos sentidos'),
+        }),
+        run: (input, callId) =>
+            track(emit, 'avisar_bus', `Buscando la ${input.ruta.toUpperCase()} en ${input.estacion}…`, callId, async () => {
+                const station = (await findStations(input.estacion, 1))[0];
+                if (!station) return `No encontré una estación llamada "${input.estacion}". Pide el nombre exacto.`;
+                const code = input.ruta.trim().toUpperCase();
+                const here = await routesAtStation(station.id);
+                const ways = here.filter((r) => r.codigo.toUpperCase() === code);
+                const asked = input.destino ? ways.filter((r) => sameDirection(r.nombre, input.destino!)) : ways;
+                if (!ways.length) return json({ nota: `La ${code} no para en ${station.nombre}.`, rutas_que_paran: [...new Set(here.map((r) => r.codigo))].slice(0, 40) });
+                if (asked.length !== 1) return json({ nota: `Pregúntale hacia dónde va y llama otra vez con \`destino\`.`, destinos: ways.map((r) => r.nombre) });
+                const [route] = asked;
+                emit({
+                    type: 'card',
+                    card: { kind: 'bus-alert', stop: { code: station.codigo, name: station.nombre }, route: { code: route.codigo, name: route.nombre, color: colorForRouteCode(route.codigo, route.color) } },
+                });
+                return `El aviso todavía no está activo. La app muestra una tarjeta de la ${route.codigo} hacia ${route.nombre} en ${station.nombre}: dile al usuario que toque "Avísame cuando venga" y elija con cuánta anticipación.`;
+            }),
+    });
+
     // Order is part of the cached prefix: keep it fixed, and add new tools at the end.
     return <ToolDef[]>[
         buscarLugar, planearViaje, buscarRutas, detalleRuta, llegadasEstacion, busesEnVivo, estacionesCercanas, puntosRecarga, clima, tarifa,
         consultarSaldo, rutasEstacion, troncales, zonasSitp, seguirViaje, desvios,
+        // These leave something ready on the phone, and outside the app there's no phone
+        ...(appOrigin ? [] : [guardarLugar, avisarBus]),
     ];
 }
