@@ -76,6 +76,33 @@ test('survives a reload, and ends when the rider says so', async ({ page, contex
     await expect(page.getByRole('heading', { name: 'No tienes un viaje en curso' })).toBeVisible();
 });
 
+test('leaves the message for the trusted contact ready, going and arriving', async ({ page, context, api }) => {
+    api.on(/^\/api\/sigue/, () => 'real');
+    await page.goto('/ajustes#contacto');
+    await page.getByRole('button', { name: 'Elegir', exact: true }).click();
+    await page.getByLabel('Nombre').fill('Mamá');
+    await page.getByLabel('Número de WhatsApp').fill('601 234');
+    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Escribe un celular de 10 dígitos' })).toBeVisible();
+    await page.getByLabel('Número de WhatsApp').fill('300 123 4567');
+    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect(page.getByText('Mamá · +57 300 123 4567')).toBeVisible();
+
+    await startTrip(page, context);
+    const tell = page.getByRole('link', { name: 'Avisarle a Mamá' });
+    const messageOf = async () => new URL((await tell.getAttribute('href'))!);
+    await expect(tell).toBeVisible();
+    expect((await messageOf()).origin + (await messageOf()).pathname).toBe('https://wa.me/573001234567');
+    expect((await messageOf()).searchParams.get('text')).toMatch(/^Voy en camino a Movistar Arena, llego aprox\. a las? .+\. Sigue mi viaje: http:\/\/localhost:\d+\/sigue\/[\w-]{10}$/);
+
+    await goTo(context, stop('Toberín'));
+    await expect(page.getByText('A bordo')).toBeVisible();
+    await goTo(context, trunk.to);
+    await expect(page.getByText('Dirección San Mateo')).toBeVisible();
+    await goTo(context, ARENA);
+    expect(new URL((await page.getByRole('link', { name: 'Avisarle a Mamá que llegaste' }).getAttribute('href'))!).searchParams.get('text')).toBe('Ya llegué a Movistar Arena.');
+});
+
 test('can be followed by someone else', async ({ page, context, api }) => {
     // The links are kept by TransMi's own server: this one is real
     api.on(/^\/api\/sigue/, () => 'real');

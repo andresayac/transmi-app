@@ -2,6 +2,13 @@ import { expect, PORTAL_NORTE, test } from './app';
 
 const TOLD = { id: 'aviso-0001', key: 'k'.repeat(32) };
 const station = '/mapa?estacion=TM0001';
+
+test('el tablero dice qué tan lleno viene el bus, y si vale la pena esperar el siguiente', async ({ page, api }) => {
+    api.on(/^\/api\/llegadas$/, () => ({ json: { arrivals: [{ code: 'B13', destination: 'Portal Norte', minutes: 3, following: 8, distanceLabel: '1,2 km', color: '#7ab800', occupancy: 'LLENO', followingOccupancy: 'VACIO' }] } }));
+    await page.goto('/estacion/TM0001');
+    await expect(page.getByLabel('Ocupación: Lleno')).toBeVisible();
+    await expect(page.getByText('1,2 km · otro en 8 min, con espacio')).toBeVisible();
+});
 const bell = /^Avísame cuando venga la B13 hacia Portal Norte/;
 
 test.beforeEach(async ({ page, context, api }) => {

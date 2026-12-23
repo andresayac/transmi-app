@@ -24,8 +24,8 @@ export const plannerUrl = `/planear?${new URLSearchParams({
     toLat: String(ARENA.lat), toLng: String(ARENA.lng), toName: ARENA.name,
 })}`;
 
-/** An answer: the JSON itself, one with another status, or no connection at all. `real`: let the server answer. */
-type Reply = { json: unknown; status?: number } | 'offline' | 'real';
+/** An answer: the JSON itself, one with another status, text as it is, or no connection at all. `real`: let the server answer. */
+type Reply = { json: unknown; status?: number } | { body: string } | 'offline' | 'real';
 
 export class Api {
     /** Every request, as "/api/plan?…" */
@@ -46,6 +46,7 @@ export class Api {
         [/^\/api\/llegadas$/, () => ({ json: { arrivals: [] } })],
         [/^\/api\/live$/, () => ({ json: { buses: [] } })],
         [/^\/api\/desvios$/, () => ({ json: { detours: [] } })],
+        [/^\/api\/bicis$/, () => ({ json: { bike: null } })],
         [/^\/api\/puntos$/, () => ({ json: { points: [] } })],
         [/^\/api\/info$/, () => ({ json: { fare: 3550 } })],
         // These the server answers itself, with the catalog in server.mjs
@@ -76,6 +77,7 @@ export class Api {
             const reply = this.replies.find(([path]) => path.test(url.pathname))?.[1](url, request);
             if (reply === 'real') return route.continue();
             if (reply === 'offline') return route.abort('internetdisconnected');
+            if (reply && 'body' in reply) return route.fulfill({ body: reply.body, contentType: 'application/x-ndjson' });
             if (!reply) this.unexpected.push(`${request.method()} ${url.pathname}`);
             return route.fulfill({ status: reply ? reply.status ?? 200 : 500, json: reply?.json ?? {} });
         });

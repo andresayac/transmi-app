@@ -47,6 +47,24 @@ test('gets there by the time that was asked for, or says it cannot', async ({ pa
     await expect(page.getByText('No hay cómo llegar a la 1:15 pm. Esto es lo más pronto que llegas.')).toBeVisible();
 });
 
+test('a long walk can be done by public bike, if it saves time', async ({ page, api }) => {
+    const bike = {
+        take: { name: 'CL 63 con KR 28', lat: 4.65, lng: -74.075, bikes: 7, electric: 1 }, leave: { name: 'CL 63 con KR 24', lat: 4.649, lng: -74.077, docks: 4 }, minutes: 12,
+    };
+    api.on(/^\/api\/bicis$/, () => ({ json: { bike } }));
+    await page.goto(plannerUrl);
+    const steps = page.getByRole('list', { name: 'Pasos del recorrido' });
+    // The last walk takes 21 minutes
+    await page.getByRole('button', { name: /^Opción de 49 minutos/ }).click();
+    await expect(steps).toContainText('En bici pública, unos 12 min');
+    await expect(steps).toContainText('Tómala en CL 63 con KR 28 (7 bicis, 1 eléctrica) y déjala en CL 63 con KR 24 (4 espacios libres).');
+    await page.goBack();
+    // Here it's 8, and the bike would take longer
+    await page.getByRole('button', { name: /^Opción de 43 minutos/ }).click();
+    await expect(steps).toContainText('G12');
+    await expect(steps).not.toContainText('bici');
+});
+
 test('puts together the options that start with the same bus, with the fare of each', async ({ page, api }) => {
     const [first, second] = plan.itineraries;
     const twin = { ...first, id: 'it-9', tags: [], durationMin: 77, fare: 3550 };
