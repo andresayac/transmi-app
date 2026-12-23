@@ -1,8 +1,9 @@
 import 'server-only';
 
-import { bodega, UpstreamError } from '../upstream';
+import { bodega, UpstreamError, withBackup } from '../upstream';
 import { colorForRouteCode, readableOn } from '@/lib/color';
 import type { Arrival, LiveBus, Occupancy, StopEta } from '@/types/transit';
+import { officialLiveBuses, officialStopEtas } from './official';
 
 /**
  * A list from the live service. When nothing is coming it answers 200 with an
@@ -37,7 +38,11 @@ interface RawBus {
     nombre_estado?: string;
 }
 
-export async function getLiveBuses(codigo: string, nombre: string): Promise<LiveBus[]> {
+export function getLiveBuses(codigo: string, nombre: string): Promise<LiveBus[]> {
+    return withBackup(() => appLiveBuses(codigo, nombre), () => officialLiveBuses(codigo, nombre));
+}
+
+async function appLiveBuses(codigo: string, nombre: string): Promise<LiveBus[]> {
     // 400 "Service Not Available" is how it answers for a route that isn't running at this hour
     const data = await liveList<RawBus>('buses', { ruta: codigo, Nombre: nombre }).catch((err) => {
         if (err instanceof UpstreamError && err.status === 400) return [];
@@ -73,7 +78,11 @@ interface RawEta {
     destino_limpio: string;
 }
 
-export async function getStopEtas(estacion: string, ruta: string, idRuta: string, nombre: string): Promise<StopEta[]> {
+export function getStopEtas(estacion: string, ruta: string, idRuta: string, nombre: string): Promise<StopEta[]> {
+    return withBackup(() => appStopEtas(estacion, ruta, idRuta, nombre), () => officialStopEtas(estacion, ruta, idRuta, nombre));
+}
+
+async function appStopEtas(estacion: string, ruta: string, idRuta: string, nombre: string): Promise<StopEta[]> {
     const data = await liveList<RawEta>('getServicios', { estacion, ruta, idRuta, Nombre: nombre, Distancia: '100' });
     return data
         .map((e) => ({

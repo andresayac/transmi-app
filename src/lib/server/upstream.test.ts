@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cached } from './upstream';
+import { cached, withBackup } from './upstream';
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -49,5 +49,27 @@ describe('cached', () => {
         const again = vi.fn(async () => 'x');
         await cached('search:0', 60000, again);
         expect(again).toHaveBeenCalledTimes(1); // the early searches are gone
+    });
+});
+
+describe('withBackup', () => {
+    const down = () => Promise.reject(new Error('down'));
+    const after = <T>(ms: number, value: T) => () => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
+
+    it("doesn't bother the second source while the first one answers", async () => {
+        const backup = vi.fn(async () => 'backup');
+        expect(await withBackup(async () => 'main', backup)).toBe('main');
+        expect(backup).not.toHaveBeenCalled();
+    });
+
+    it('uses it when the first one fails or takes too long', async () => {
+        expect(await withBackup(down, async () => 'backup')).toBe('backup');
+        expect(await withBackup(after(200, 'main'), async () => 'backup', 10)).toBe('backup');
+        // Slow, but it was the only one
+        expect(await withBackup(after(40, 'main'), down, 10)).toBe('main');
+    });
+
+    it("explains the first one's failure when both fail", async () => {
+        await expect(withBackup(down, () => Promise.reject(new Error('backup down')))).rejects.toThrow(/^down$/);
     });
 });

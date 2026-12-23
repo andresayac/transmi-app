@@ -11,7 +11,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "gtfs": "node scripts/update-gtfs.mjs"
   },
   "dependencies": {
     "@andresaya/edge-tts": "1.9.1",

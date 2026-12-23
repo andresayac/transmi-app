@@ -121,6 +121,28 @@ export async function planner<T = unknown>(params: Record<string, string>): Prom
     return readJson<T>(response, 'planner');
 }
 
+/** How long the main source gets before asking the other one too */
+const PATIENCE_MS = 4000;
+
+/**
+ * Two sources of the same data. The second one steps in when the first fails
+ * or takes too long, and then the first good answer wins. If both fail, the
+ * error is the first one's.
+ */
+export async function withBackup<T>(main: () => Promise<T>, backup: () => Promise<T>, patienceMs = PATIENCE_MS): Promise<T> {
+    const first = main();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('slow')), patienceMs); });
+    try {
+        return await Promise.race([first, late]);
+    } catch {
+        // Any of the two; when none answers, the first one says why
+        return await Promise.any([first, backup()]).catch(() => first);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 interface MemoEntry {
     value: unknown;
     expires: number;

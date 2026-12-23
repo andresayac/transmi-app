@@ -16,6 +16,12 @@ export function haversine(a: LatLng, b: LatLng): number {
     return 2 * R * Math.asin(Math.sqrt(s));
 }
 
+/** Compass heading from one point to another, in degrees (0 = north, 90 = east). */
+export function bearing(a: LatLng, b: LatLng): number {
+    const east = (b.lng - a.lng) * Math.cos(toRad((a.lat + b.lat) / 2));
+    return (Math.atan2(east, b.lat - a.lat) * 180 / Math.PI + 360) % 360;
+}
+
 /** Parse the API's "lat,lng" coordinate strings. */
 export function parseCoord(coord?: string | null): LatLng | null {
     if (!coord) return null;

@@ -3,11 +3,19 @@ import 'server-only';
 import { loader, loaderList } from '../upstream';
 import { type LngLat, parseCoord, simplify } from '@/lib/geo';
 import { colorForRouteCode } from '@/lib/color';
+import { sameDirection } from '@/lib/direction';
 import type { RouteDetailNormalized } from '@/types/transit';
 import type { RouteSearchResult } from '@/types/route';
 
 export function searchRoutes(search: string): Promise<RouteSearchResult[]> {
     return loaderList<RouteSearchResult>('searchRutaByTipo', 'lista_rutas', { tipo_ruta: 'TIPORUTA', search });
+}
+
+/** The route with this code that goes there. Each source writes destinations its own way. */
+export async function findRoute(code: string, destination: string): Promise<RouteSearchResult | null> {
+    const wanted = code.trim().toUpperCase();
+    const routes = (await searchRoutes(wanted)).filter((r) => r.codigo.toUpperCase() === wanted);
+    return routes.find((r) => r.nombre === destination) ?? routes.find((r) => sameDirection(r.nombre, destination)) ?? null;
 }
 
 /** Every route that stops there, once each (the feed repeats them by platform). */
