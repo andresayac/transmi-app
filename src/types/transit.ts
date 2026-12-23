@@ -47,6 +47,14 @@ export interface PlanLeg {
     endsAt?: number;
     /** Rides: minutes at the stop before the bus leaves */
     waitMin?: number;
+    /** Rides: its buses leave their usual way between these two stops */
+    detour?: {
+        from: string;
+        to: string;
+        /** The stop where the rider gets on (or off) is one they may skip */
+        boarding: boolean;
+        alighting: boolean;
+    };
 }
 
 export interface Itinerary {
@@ -124,6 +132,21 @@ export interface StopEta {
     destination: string;
     lat: number;
     lng: number;
+}
+
+// ─── Detours ─────────────────────────────────────────────
+
+/** The buses of a route are taking another way between two of its stops. */
+export interface Detour {
+    id: string;
+    /** When TransMilenio reported it (epoch ms) */
+    since: number;
+    /** The stops where they leave their way and come back to it */
+    from: string;
+    to: string;
+    codes: string[];
+    /** TransMi's routes that go through it, with the ids of the stops of that stretch, both ends included */
+    routes: { id: string; code: string; name: string; stops: string[] }[];
 }
 
 // ─── Route detail ────────────────────────────────────────

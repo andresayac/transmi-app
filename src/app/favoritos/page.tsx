@@ -14,9 +14,10 @@ import { useToast } from '@/components/ui/Toast';
 import { SavedPlace, TextSize, ThemePref, useAppStore, useHydrated } from '@/stores/app';
 import { shareRoute } from '@/utils/share';
 import { ROUTE_COLORS } from '@/utils/constants';
-import type { PlanPlace } from '@/types/transit';
+import type { Detour, PlanPlace } from '@/types/transit';
 import { cn } from '@/lib/utils';
 import { phoneAsksToSaveData, useDataSaver } from '@/lib/dataSaver';
+import { useDetours } from '@/hooks/useDetours';
 import { useInstall } from '@/hooks/useInstall';
 import { usePush } from '@/hooks/usePush';
 
@@ -91,6 +92,16 @@ function InstallRow() {
     );
 }
 
+/** One line per route: the details are on its map. */
+function DetourLine({ detours }: { detours: Detour[] }) {
+    if (!detours.length) return null;
+    return (
+        <span className="block text-12 font-medium text-warning">
+            {detours.length === 1 ? `Desvío entre ${detours[0].from} y ${detours[0].to}` : `${detours.length} desvíos reportados`}
+        </span>
+    );
+}
+
 type Editing = 'home' | 'work' | 'new' | null;
 
 function PlaceRow({ icon: Icon, label, place, onEdit, onRemove }: { icon: typeof House; label: string; place: PlanPlace | null; onEdit: () => void; onRemove?: () => void }) {
@@ -131,6 +142,7 @@ export default function GuardadosPage() {
     const toast = useToast();
     const hydrated = useHydrated();
     const s = useAppStore();
+    const detoursOf = useDetours(hydrated && s.favorites.length > 0);
     const saving = useDataSaver();
 
     const [editing, setEditing] = useState<Editing>(null);
@@ -259,6 +271,7 @@ export default function GuardadosPage() {
                                             <span className="min-w-0">
                                                 <span className="block font-signage text-18 font-semibold leading-tight truncate">{f.nombre}</span>
                                                 <span className="block text-12 text-muted-foreground">{f.tipo} · guardada {timeAgo(f.addedAt)}</span>
+                                                <DetourLine detours={detoursOf(f.id)} />
                                             </span>
                                         </button>
                                         <button

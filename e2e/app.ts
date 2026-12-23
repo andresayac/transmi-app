@@ -35,6 +35,7 @@ export class Api {
         [/^\/api\/stations$/, () => ({ json: { complete: true, stations: [{ id: '1', codigo: 'TM0001', nombre: PORTAL_NORTE.name, direccion: 'Autopista Norte', lat: PORTAL_NORTE.lat, lng: PORTAL_NORTE.lng, sistema: 'TransMilenio' }] } })],
         [/^\/api\/llegadas$/, () => ({ json: { arrivals: [] } })],
         [/^\/api\/live$/, () => ({ json: { buses: [] } })],
+        [/^\/api\/desvios$/, () => ({ json: { detours: [] } })],
         [/^\/api\/puntos$/, () => ({ json: { points: [] } })],
         [/^\/api\/info$/, () => ({ json: { fare: 3550 } })],
         // Without the weather or the server's voice the app manages on its own

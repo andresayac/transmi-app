@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight, Footprints, Repeat } from 'lucide-react';
+import { ChevronRight, Footprints, Repeat, TriangleAlert } from 'lucide-react';
 import type { Itinerary } from '@/types/transit';
 import SegmentBar from '@/components/transit/SegmentBar';
 import { formatDistance } from '@/lib/geo';
@@ -23,6 +23,7 @@ interface ItineraryCardProps {
 
 export default function ItineraryCard({ itinerary, departAt, live, onSelect, onPreview, onMap = false }: ItineraryCardProps) {
     const firstRide = itinerary.legs.find((l) => l.mode === 'TRANSIT');
+    const detoured = [...new Set(itinerary.legs.filter((l) => l.detour).map((l) => l.line!.code))];
     const transfers = transferCount(itinerary);
     const times = tripTimes(itinerary, departAt);
     const wait = leavesIn(itinerary, useClock());
@@ -70,6 +71,12 @@ export default function ItineraryCard({ itinerary, departAt, live, onSelect, onP
                 <span className="inline-flex items-center gap-1.5"><Repeat className="w-3.5 h-3.5" />{transferText(transfers)}</span>
                 <ChevronRight className="w-4 h-4 ml-auto" />
             </div>
+
+            {detoured.length > 0 && (
+                <p className="mt-2.5 flex items-center gap-1.5 text-13 font-medium text-warning">
+                    <TriangleAlert className="w-3.5 h-3.5 shrink-0" /> Desvío en la {detoured.join(' y la ')}
+                </p>
+            )}
 
             {live && !gone && firstRide && <NextDepartureHint leg={firstRide} className="mt-2.5" />}
         </button>

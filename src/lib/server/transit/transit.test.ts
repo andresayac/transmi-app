@@ -131,7 +131,7 @@ describe('planTrip', () => {
         const { planTrip } = await transit();
         await planTrip(usme, calle26);
         await planTrip(usme, calle26);
-        expect(asked).toHaveLength(1); // the same question seconds later
+        expect(asked.filter((url) => url.includes('planeador'))).toHaveLength(1); // the same question seconds later
         later(60);
         expect((await planTrip(usme, calle26))[0].arrivesAt).toBe(at('14:51:39'));
         later(60);

@@ -60,6 +60,19 @@ function RideStep({ leg, at }: { leg: PlanLeg; at: string }) {
                         {leg.suspendedStops === 1 ? '1 parada suspendida' : `${leg.suspendedStops} paradas suspendidas`} en este tramo
                     </p>
                 )}
+                {leg.detour && (
+                    <p className="mt-2 flex items-start gap-1.5 text-12 font-medium text-warning">
+                        <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" />
+                        <span>
+                            Hay un desvío entre {leg.detour.from} y {leg.detour.to}.{' '}
+                            {leg.detour.boarding
+                                ? 'Puede que el bus no pare donde te subes.'
+                                : leg.detour.alighting
+                                    ? 'Puede que el bus no pare donde te bajas.'
+                                    : 'El viaje puede tardar más.'}
+                        </span>
+                    </p>
+                )}
                 <button
                     type="button"
                     onClick={() => setOpen((v) => !v)}

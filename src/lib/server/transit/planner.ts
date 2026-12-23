@@ -4,6 +4,7 @@ import { cached, planner } from '../upstream';
 import { boundsOf, type LngLat, simplify } from '@/lib/geo';
 import { TRONCAL_COLORS, ZONAL_BLUE } from '@/lib/color';
 import type { Itinerary, ItineraryTag, PlanLeg, PlanLine, PlanPlace, PlanStop } from '@/types/transit';
+import { markDetours } from './detours';
 
 interface RawStop {
     code: string;
@@ -207,5 +208,5 @@ export async function planTrip(from: PlanPlace, to: PlanPlace, opts: { date?: st
         const leastWalk = least('walkMeters');
         if (leastWalk.walkMeters < first.walkMeters) leastWalk.tags.push('least-walking');
     }
-    return itineraries;
+    return markDetours(itineraries);
 }

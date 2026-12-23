@@ -11,6 +11,7 @@ import SaldoCard from '@/components/home/SaldoCard';
 import RoutineCard from '@/components/home/RoutineCard';
 import PinnedStops from '@/components/home/PinnedStops';
 import InstallBanner from '@/components/pwa/InstallBanner';
+import { useDetours } from '@/hooks/useDetours';
 import { useKnownLocation } from '@/hooks/useKnownLocation';
 import WeatherChip from '@/components/home/WeatherChip';
 import AssistantOrb from '@/components/brand/AssistantOrb';
@@ -44,6 +45,7 @@ function FavoriteRoutes() {
   const router = useRouter();
   const hydrated = useHydrated();
   const favorites = useAppStore((s) => s.favorites);
+  const detoursOf = useDetours(hydrated && favorites.length > 0);
   if (!hydrated || favorites.length === 0) return null;
 
   const openAllOnMap = () => {
@@ -77,7 +79,10 @@ function FavoriteRoutes() {
             className="flex items-center gap-2.5 h-14 pl-2.5 pr-4 rounded-2xl border border-border hover:bg-accent active:scale-[0.97] transition shrink-0"
           >
             <RouteBadge code={f.codigo} color={f.color} size="md" />
-            <span className="font-signage text-17 font-semibold max-w-[130px] truncate">{f.nombre}</span>
+            <span className="max-w-[130px]">
+              <span className="block font-signage text-17 font-semibold leading-tight truncate">{f.nombre}</span>
+              {detoursOf(f.id).length > 0 && <span className="block text-12 font-medium leading-tight text-warning">Con desvío</span>}
+            </span>
           </Link>
         ))}
       </div>

@@ -13,6 +13,8 @@ export interface DiagramStop {
     sub?: string;
     isPortal?: boolean;
     active?: boolean;
+    /** Its buses may skip it: there's a detour */
+    detour?: boolean;
 }
 
 export interface DiagramBus {
@@ -99,7 +101,7 @@ export default function LineDiagram({
                             <span
                                 className={cn('rounded-full bg-background border-[3px] transition-transform', big ? 'w-[18px] h-[18px]' : 'w-3 h-3')}
                                 style={{
-                                    borderColor: stop.active === false ? 'var(--muted-foreground)' : color,
+                                    borderColor: stop.active === false ? 'var(--muted-foreground)' : stop.detour ? 'var(--warning)' : color,
                                     ...(isDest ? { backgroundColor: color } : {}),
                                 }}
                             />
@@ -108,7 +110,9 @@ export default function LineDiagram({
                             <span className={cn('block truncate font-signage leading-tight', big ? 'text-17 font-bold' : 'text-16 font-medium', stop.active === false && 'line-through text-muted-foreground')}>
                                 {stop.name}
                             </span>
-                            {stop.sub && <span className="block truncate text-11 text-muted-foreground leading-tight mt-0.5">{stop.sub}</span>}
+                            {stop.detour
+                                ? <span className="block truncate text-11 font-medium text-warning leading-tight mt-0.5">Puede no parar aquí por el desvío</span>
+                                : stop.sub && <span className="block truncate text-11 text-muted-foreground leading-tight mt-0.5">{stop.sub}</span>}
                         </span>
                         {renderStopExtra && <span className="shrink-0 pr-2">{renderStopExtra(i)}</span>}
                     </button>

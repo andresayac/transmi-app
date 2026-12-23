@@ -1,7 +1,10 @@
 'use client';
 
 import { useMemo } from 'react';
+import DetourNotice from '@/components/transit/DetourNotice';
 import LineDiagram, { DiagramBus, DiagramStop } from '@/components/transit/LineDiagram';
+import { useDetours } from '@/hooks/useDetours';
+import { skippedStops } from '@/lib/detours';
 import type { LiveBus } from '@/types/transit';
 import { projectOnPath } from '@/lib/geo';
 import type { MapRoute } from './types';
@@ -19,14 +22,17 @@ interface Props {
 /** The route as a strip map with its live buses, plus next arrivals for the selected stop. */
 export default function RouteDiagram({ route, buses, selectedIndex, onStopClick, onCloseStop, onBusClick }: Props) {
     const detail = route.detail;
+    const detours = useDetours()(route.id);
 
-    const stops: DiagramStop[] = useMemo(() => (detail?.stops || []).map((s) => ({
+    const skipped = skippedStops(detours, route.id);
+    const stops: DiagramStop[] = (detail?.stops || []).map((s) => ({
         id: s.id,
         name: s.name,
         sub: s.platform ? `${s.address} · Vagón ${s.platform}` : s.address,
         isPortal: s.isPortal,
         active: s.active,
-    })), [detail]);
+        detour: skipped.has(s.id),
+    }));
 
     const diagramBuses: DiagramBus[] = useMemo(() => {
         const path = detail?.stops || [];
@@ -45,6 +51,7 @@ export default function RouteDiagram({ route, buses, selectedIndex, onStopClick,
 
     return (
         <div className="space-y-4">
+            <DetourNotice detours={detours} />
             {selectedStop && (
                 <StopEtaPanel
                     key={`${route.key}-${selectedIndex}`}

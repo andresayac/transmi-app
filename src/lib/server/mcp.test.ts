@@ -13,6 +13,9 @@ const CARD = '1234567890123456';
 vi.mock('@/lib/server/transit', () => ({
     planTrip: vi.fn(async () => [{ durationMin: 42, walkMeters: 300, transfers: 1, tags: [], legs: [] } as unknown as Itinerary]),
     getFare: vi.fn(async () => 3550),
+    getDetours: vi.fn(async () => [
+        { id: '1', since: Date.parse('2026-11-05T12:19:00Z'), from: 'Br. El Satélite', to: 'Br. Santa Librada', codes: ['H712'], routes: [{ id: '940', code: 'H712', name: 'El Uval', stops: [] }] },
+    ]),
     getCardBalance: vi.fn(async (n: string) => (n === '1234567890123456' ? { value: 5000, kind: 'Básica', lastTransaction: '2026-11-05 13:30:00 UTC' } : null)),
     nearestServicePoints: vi.fn(async () => [
         { name: 'Droguería de la tarde', address: 'Cl 72 # 10-20', lat: 4.658, lng: -74.063, locality: '', hours: { wk: '14:00-18:00', sat: '', hol: '' }, distanceM: 120 },
@@ -175,6 +178,14 @@ describe('MCP server', () => {
         expect(points.map((p: { nombre: string }) => p.nombre)).toEqual(['Tienda del día']);
         expect(points[0].abierto_ahora).toBe(true);
         expect(points[0].cierra).toMatch(/^9:00/);
+    });
+
+    it('tells the detours, all of them or those of a route', async () => {
+        const ask = async (args: object) => JSON.parse(textOf(await (await connect()).callTool({ name: 'desvios', arguments: { ...args } })));
+        const detour = { rutas: ['H712 hacia El Uval'], entre: 'Br. El Satélite', y: 'Br. Santa Librada', reportado: 'hoy a las 7:19 am' };
+        expect((await ask({})).desvios).toEqual([detour]);
+        expect((await ask({ ruta: 'h712' })).desvios).toEqual([detour]);
+        expect(await ask({ ruta: 'B13' })).toMatchObject({ desvios: [], nota: expect.stringContaining('en la B13') });
     });
 
     it('follows a shared trip from its full link', async () => {

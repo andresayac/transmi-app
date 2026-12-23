@@ -7,6 +7,7 @@ import {
     findZone,
     getArrivals,
     getCardBalance,
+    getDetours,
     getFare,
     getLiveBuses,
     getRouteDetail,
@@ -25,6 +26,7 @@ import {
 import { getSharedTrip, SHARE_ID } from '@/lib/server/sharedTrips';
 import { formatDistance } from '@/lib/geo';
 import { tripsLeft } from '@/lib/balance';
+import { reportedAt } from '@/lib/detours';
 import { bogotaClock, bogotaNow, formatTime, isActiveNow, openingState } from '@/lib/schedule';
 import { unpackTrip, type ShareState, type SharedTrip } from '@/lib/tripShare';
 import { hm, plannerUrl, stopLabel, TAG_LABELS, tripTimes, ymd } from '@/components/plan/utils';
@@ -164,6 +166,9 @@ function summarizeItinerary(it: Itinerary, i: number) {
                 ? `Caminar ${l.durationMin} min (${l.distanceText}) hasta ${l.to.name}`
                 : `${l.line?.code} hacia ${l.line?.longName}: subir en ${l.from.name}${l.startsAt ? ` (${bogotaClock(l.startsAt)})` : ''}, bajar en ${l.to.name} (${(l.stops?.length || 0) + 1} paradas, ${l.durationMin} min)`,
         ),
+        ...(it.legs.some((l) => l.detour)
+            ? { desvios: it.legs.flatMap((l) => (l.detour ? [`${l.line?.code}: desvío entre ${l.detour.from} y ${l.detour.to}${l.detour.boarding ? '; puede no parar donde se sube' : ''}${l.detour.alighting ? '; puede no parar donde se baja' : ''}`] : [])) }
+            : {}),
     };
 }
 
@@ -522,9 +527,30 @@ export function createTools(emit: Emit, ctx: AssistantContext, { appOrigin }: To
             }),
     });
 
+    const desvios = defineTool({
+        name: 'desvios',
+        description:
+            'Desvíos que TransMilenio reporta ahora: en qué rutas, entre qué paradas y desde cuándo. Con `ruta`, solo los de esa ruta. No incluye los que TransMilenio publica sin una ruta clara.',
+        inputSchema: z.object({
+            ruta: z.string().max(12).optional().describe('Código de la ruta, p. ej. "H712" o "B13"'),
+        }),
+        run: (input, callId) =>
+            track(emit, 'desvios', input.ruta ? `Consultando los desvíos de la ${input.ruta}…` : 'Consultando los desvíos…', callId, async () => {
+                const wanted = input.ruta?.trim().toUpperCase();
+                const found = (await getDetours()).filter((d) => !wanted || d.codes.includes(wanted));
+                if (!found.length) {
+                    return json({ desvios: [], nota: `TransMilenio no reporta desvíos ${wanted ? `en la ${wanted}` : 'que podamos ubicar en una ruta'} en este momento. Puede haber alguno sin reportar.` });
+                }
+                return json({
+                    desvios: found.map((d) => ({ rutas: d.routes.map((r) => `${r.code} hacia ${r.name}`), entre: d.from, y: d.to, reportado: reportedAt(d.since) })),
+                    nota: 'Los buses pueden no parar en las paradas de ese tramo.',
+                });
+            }),
+    });
+
     // Order is part of the cached prefix: keep it fixed, and add new tools at the end.
     return <ToolDef[]>[
         buscarLugar, planearViaje, buscarRutas, detalleRuta, llegadasEstacion, busesEnVivo, estacionesCercanas, puntosRecarga, clima, tarifa,
-        consultarSaldo, rutasEstacion, troncales, zonasSitp, seguirViaje,
+        consultarSaldo, rutasEstacion, troncales, zonasSitp, seguirViaje, desvios,
     ];
 }
