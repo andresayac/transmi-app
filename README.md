@@ -122,7 +122,7 @@ flowchart LR
 - **Un solo conjunto de herramientas**: el asistente de la app y el servidor MCP usan las mismas 15 herramientas ([`src/lib/server/assistant/tools.ts`](src/lib/server/assistant/tools.ts)); un cambio en una llega a los dos.
 - **La capa de datos** normaliza las respuestas de los servicios en vivo (ocupación, rumbo, horarios) y las cachea por tiempo, para no consultar dos veces lo mismo.
 - **Tus datos viven en tu teléfono**: lugares, viajes, rutina, ajustes y tarjeta se guardan en el navegador. De lo tuyo, el servidor solo guarda los viajes que compartes y los avisos activos.
-- **El mapa** usa Mapbox (estilo Standard en 3D) y cambia solo a OpenFreeMap si Mapbox rechaza las teselas.
+- **El mapa** usa Mapbox (estilo Standard en 3D). Sin token, o si Mapbox lo rechaza, cambia solo a OpenFreeMap dibujado con MapLibre, que no necesita clave.
 
 ---
 
@@ -247,7 +247,9 @@ La pantalla **`/conectar`** (enlazada desde Guardados y el asistente) explica lo
 
 ## 🧪 Cómo se construyó y se probó
 
-- **160 pruebas con Vitest** en 21 archivos sobre la lógica que no se ve: horas reales de salida y llegada, servicio después de la medianoche, rutina, saldo y viajes que alcanzan, festivos, ahorro de datos, datos en vivo vencidos, dirección de los buses, geometría, enlaces compartidos, viajes olvidados, avisos push, límites por persona, instalación según el teléfono, el servidor MCP y el alcance del asistente (`pnpm test`).
+- **184 pruebas con Vitest** en 24 archivos sobre la lógica que no se ve: horas reales de salida y llegada, servicio después de la medianoche, rutina, saldo y viajes que alcanzan, festivos, ahorro de datos, datos en vivo vencidos, dirección de los buses, geometría, enlaces compartidos, viajes olvidados, avisos push, límites por persona, instalación según el teléfono, fallos de conexión, el servidor MCP y el alcance del asistente (`pnpm test`).
+- **12 pruebas de punta a punta con Playwright**, cada una en teléfono y en computador, sobre la app compilada: planear un viaje, recorrerlo parada por parada con avisos y transbordo, reconocer el bus, compartirlo, recargar a mitad de camino, y lo que se ve cuando algo falla (`pnpm test:e2e`). Las respuestas de TransMilenio son fijas, así que no dependen de los servicios en vivo.
+- **Revisión automática en GitHub Actions** en cada cambio: estilo, tipos, pruebas, compilación e imagen de Docker.
 - **Modo simulación** (`/viaje?demo=1`) para recorrer un viaje completo sin moverse, con avisos y voz.
 - **`GET /api/asistente?probar=1`** verifica la conexión con el proveedor de IA y que el modelo sepa llamar herramientas.
 - **Los videos del demo** se grabaron sobre la app funcionando con datos en vivo; *Sigue mi viaje* siguió un bus B12 real.
@@ -273,6 +275,7 @@ La pantalla **`/conectar`** (enlazada desde Guardados y el asistente) explica lo
 | **TypeScript 5** | Tipado estático |
 | **Tailwind CSS 4** | Sistema de diseño con tokens |
 | **Mapbox GL JS 3** | Estilo Standard monocromo, 3D, capas GeoJSON |
+| **MapLibre GL JS 6 + OpenFreeMap** | El mapa cuando no hay token de Mapbox. Solo se descarga si hace falta |
 | **Cliente `openai` + Zod** | Asistente con herramientas en streaming sobre cualquier API compatible (host + clave + modelo) |
 | **SDK de MCP** | Servidor MCP (Streamable HTTP) con las herramientas del asistente |
 | **Zustand** | Estado persistente (favoritos, lugares, viajes, ajustes) con migración desde v2 |
@@ -280,7 +283,7 @@ La pantalla **`/conectar`** (enlazada desde Guardados y el asistente) explica lo
 | **Open-Meteo / Photon** | Clima y búsqueda de lugares sin clave |
 | **@andresaya/edge-tts** | Voces neuronales de Microsoft Edge (multilingües, en español de Colombia) servidas por `/api/voz` con caché |
 | **web-push** | Notificaciones push con la app cerrada |
-| **Vitest** | Pruebas de la lógica |
+| **Vitest · Playwright** | Pruebas de la lógica y de punta a punta |
 
 ---
 
@@ -300,6 +303,7 @@ src/
 │   ├── instalar/             # Cómo instalarla en cada teléfono y navegador
 │   ├── offline/              # Lo que se abre sin conexión cuando una pantalla necesita internet
 │   ├── sw.js/                # Entrega service-worker.js con la versión de cada compilación
+│   ├── not-found.tsx  error.tsx  global-error.tsx   # Cuando algo no existe o falla
 │   └── api/
 │       ├── plan/             # Planeador (OpenTripPlanner oficial)
 │       ├── geocode/          # Lugares y dirección inversa
@@ -308,6 +312,7 @@ src/
 │       ├── eta/              # Próximos buses de una ruta en una parada
 │       ├── routes/detail/    # Ruta con trazado real y paradas
 │       ├── stations/         # Estaciones (+ /nearby)
+│       ├── troncales/  zonas/  estaciones/  paradas/  routes/search/   # Catálogo para Explorar
 │       ├── puntos/           # Puntos de recarga y personalización
 │       ├── clima/  info/     # Clima y tarifa
 │       ├── sigue/            # Enlaces cortos de "Sigue mi viaje"
@@ -321,11 +326,17 @@ src/
 │   ├── pwa/                  # Instalar, versión nueva, sin conexión
 │   └── home/  places/  brand/  layout/  ui/
 ├── lib/
-│   ├── server/               # Clientes upstream, normalizadores, asistente, MCP, avisos (tripAlerts/)
+│   ├── server/
+│   │   ├── upstream.ts       # Conexión con TransMilenio: tiempo límite, caché y errores
+│   │   ├── transit/          # Sus datos ya limpios, por tema: estaciones, rutas, en vivo, planeador…
+│   │   └── assistant/  tripAlerts/   # Asistente y MCP, avisos push
+│   ├── api.ts                # Cómo piden datos todas las pantallas
 │   ├── geo.ts  schedule.ts  color.ts  mapbox.ts
+├── services/                 # Catálogos que se guardan en el teléfono
 ├── stores/app.ts             # Estado persistente
 ├── service-worker.js         # Abrir sin señal, versiones nuevas y notificaciones
 └── hooks/                    # useLiveData, useGeolocation, useInstall…
+e2e/                          # Pruebas de punta a punta (Playwright)
 docs/media/                   # Vistas previas animadas del README
 ```
 
@@ -338,13 +349,32 @@ pnpm install
 cp .env.example .env.local   # completa las variables
 pnpm dev                     # http://localhost:3000
 pnpm test                    # pruebas de la lógica (Vitest)
+pnpm lint && pnpm typecheck  # estilo y tipos
 ```
+
+Para las pruebas de punta a punta, compila primero y deja que Playwright descargue su navegador (o usa el tuyo con `PLAYWRIGHT_CHANNEL=msedge` o `chrome`):
+
+```bash
+pnpm exec playwright install chromium
+pnpm build && pnpm test:e2e
+```
+
+### Con Docker
+
+```bash
+docker build -t transmi --build-arg NEXT_PUBLIC_MAPBOX_TOKEN=pk.… .
+docker run -d -p 3000:3000 --env-file .env -v transmi-data:/data transmi
+```
+
+- El token de Mapbox se elige **al construir**, porque queda dentro de las páginas. Sin él, el mapa usa OpenFreeMap. Las demás variables se leen al iniciar y nunca entran en la imagen.
+- En `/data` quedan los viajes compartidos, los avisos y las llaves push: consérvala en un volumen.
+- Usa **un solo contenedor**: los avisos con la app cerrada se siguen en memoria.
 
 ### Variables de entorno
 
 | Variable | Requerida | Descripción |
 |---|---|---|
-| `NEXT_PUBLIC_MAPBOX_TOKEN` | ✅ Sí | Token de [Mapbox](https://account.mapbox.com/access-tokens/) para el mapa |
+| `NEXT_PUBLIC_MAPBOX_TOKEN` | ❌ Recomendada | Token de [Mapbox](https://account.mapbox.com/access-tokens/) para el mapa. Sin él se usa OpenFreeMap, con menos detalle en 3D y sin la luz de cada hora |
 | `BUS_API_TOKEN` | ❌ Opcional | Token del proxy (`x-auth-token`) para los datos en vivo |
 | `TM_DEVICE_UUID` | ✅ Para datos en vivo | `uuid` de una instalación de TransMiApp. Si el servicio no lo acepta, los datos en vivo responden 403 |
 | `PROXY_BASE` | ❌ Opcional | Proxy para la API en vivo cuando se despliega fuera de Colombia |
@@ -353,7 +383,7 @@ pnpm test                    # pruebas de la lógica (Vitest)
 | `AI_MODEL` | ❌ Opcional | Modelo con soporte de *tools* (p. ej. `openai/gpt-oss-120b` en Groq, `mimo-v2.6-flash` en MiMo) |
 | `AI_FALLBACK_BASE_URL` · `_API_KEY` · `_MODEL` | ❌ Opcional | Segundo proveedor que responde si el principal falla |
 | `AI_REASONING_EFFORT` · `AI_MAX_TOKENS` | ❌ Opcional | Parámetros estándar, solo se envían si los defines |
-| `NEXT_PUBLIC_MAP_PROVIDER` | ❌ Opcional | `mapbox` o `openfreemap`. Sin definir: Mapbox, con cambio automático a OpenFreeMap si Mapbox rechaza las teselas |
+| `NEXT_PUBLIC_MAP_PROVIDER` | ❌ Opcional | `mapbox` o `openfreemap`. Sin definir: Mapbox si hay token, con cambio automático a OpenFreeMap si Mapbox lo rechaza |
 | `DATA_DIR` | ❌ Opcional | Carpeta de los viajes compartidos y de los avisos (por defecto `./.data`) |
 | `TRUSTED_PROXIES` | ❌ Opcional | Proxies con IP pública delante de la app, para reconocer la IP de cada persona en los límites de solicitudes. Por defecto `1`; con Cloudflare delante de nginx, `2` |
 | `APP_BUILD` | ❌ Opcional | Nombre de la versión al compilar (`pnpm build`), por ejemplo el commit. Sin definir, cada compilación es una versión distinta. Defínela si compilas el mismo código en varios servidores |
