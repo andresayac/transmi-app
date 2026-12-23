@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeft, Briefcase, Footprints, House, Navigation, Repeat, Share2, Star } from 'lucide-react';
+import { ArrowLeft, Briefcase, Footprints, House, Navigation, Repeat, Share2, Star, Ticket } from 'lucide-react';
 import type { Itinerary, PlanPlace } from '@/types/transit';
 import { useAppStore } from '@/stores/app';
 import { useToast } from '@/components/ui/Toast';
@@ -11,7 +11,7 @@ import SegmentBar from '@/components/transit/SegmentBar';
 import ItineraryMap from './ItineraryMap';
 import ItineraryTimeline from './ItineraryTimeline';
 import NextDepartureHint from './NextDepartureHint';
-import { plannerUrl, transferCount, transferText, tripTimes } from './utils';
+import { pesos, plannerUrl, transferCount, transferText, tripTimes } from './utils';
 import { useIsDesktop } from '@/lib/layout';
 
 interface ItineraryDetailProps {
@@ -97,6 +97,7 @@ export default function ItineraryDetail({ itinerary, from, to, departAt, live, o
                         <div className="shrink-0 text-right text-13 text-muted-foreground space-y-0.5">
                             <p className="inline-flex items-center gap-1.5"><Footprints className="w-3.5 h-3.5" />{formatDistance(itinerary.walkMeters)} a pie</p>
                             <p className="flex items-center justify-end gap-1.5"><Repeat className="w-3.5 h-3.5" />{transferText(transferCount(itinerary))}</p>
+                            {itinerary.fare && <p className="flex items-center justify-end gap-1.5"><Ticket className="w-3.5 h-3.5" /><span aria-label={`Pasaje: ${pesos(itinerary.fare)}`}>{pesos(itinerary.fare)}</span></p>}
                         </div>
                     </div>
                     <SegmentBar legs={itinerary.legs} className="mt-4" />

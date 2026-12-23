@@ -120,6 +120,16 @@ describe('MCP server', () => {
         expect((cards[0] as { when?: unknown }).when).toEqual(when);
     });
 
+    it('plans for being there at an hour, and says when no option makes it', async () => {
+        const cards: AssistantCard[] = [];
+        const tools = createTools((e: AssistantEvent) => { if (e.type === 'card') cards.push(e.card); }, {});
+        const answer = await tools.find((t) => t.name === 'planear_viaje')!.run({ ...trip, hora_llegada: '9:40' });
+        // It's 10:00: that's tomorrow
+        expect(vi.mocked(planTrip).mock.lastCall?.[2]).toEqual({ date: '2026-11-06', time: '09:40', arriveBy: true });
+        expect((cards[0] as { when?: unknown }).when).toEqual({ date: '2026-11-06', time: '09:40', llegar: '1' });
+        expect(JSON.parse(answer).aviso).toContain('Ninguna opción llega a las 9:40');
+    });
+
     it('tells the model when to leave and when the trip arrives', async () => {
         vi.mocked(planTrip).mockResolvedValueOnce([{
             durationMin: 64, walkMeters: 300, transfers: 0, tags: ['fastest'],

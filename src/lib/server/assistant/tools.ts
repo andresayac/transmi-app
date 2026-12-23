@@ -27,9 +27,9 @@ import { getSharedTrip, SHARE_ID } from '@/lib/server/sharedTrips';
 import { formatDistance } from '@/lib/geo';
 import { tripsLeft } from '@/lib/balance';
 import { reportedAt } from '@/lib/detours';
-import { bogotaClock, bogotaNow, formatTime, isActiveNow, openingState } from '@/lib/schedule';
+import { bogotaClock, bogotaNow, formatTime, hm, isActiveNow, openingState, type ScheduleEntry, serviceNow, serviceText, ymd } from '@/lib/schedule';
 import { unpackTrip, type ShareState, type SharedTrip } from '@/lib/tripShare';
-import { hm, plannerUrl, stopLabel, TAG_LABELS, tripTimes, ymd } from '@/components/plan/utils';
+import { plannerUrl, stopLabel, TAG_LABELS, tripTimes } from '@/components/plan/utils';
 import type { AssistantContext, AssistantEvent } from '@/components/assistant/types';
 import type { Itinerary, PlanPlace } from '@/types/transit';
 import type { RouteSearchResult } from '@/types/route';
@@ -83,18 +83,24 @@ async function track(emit: Emit, name: string, label: string, callId: string | u
 const JUST_PASSED_MIN = 60;
 
 /**
- * The departure the user asked for, as the planner and its links take it. An
- * hour alone is its next time around: "7:30" asked at 10 am means tomorrow. A
- * date alone keeps the current hour.
+ * The moment the user asked for, as the planner and its links take it. An hour
+ * alone is its next time around: "7:30" asked at 10 am means tomorrow. A date
+ * alone keeps the current hour.
  */
-function scheduledDeparture(hora?: string, fecha?: string): { date: string; time: string } | undefined {
+function momentAsked(hora?: string, fecha?: string, justPassed = JUST_PASSED_MIN): { date: string; time: string } | undefined {
     if (!hora && !fecha) return undefined;
     const now = bogotaNow();
     const time = hora ? hora.padStart(5, '0') : hm(now);
     if (fecha) return { date: fecha, time };
     const [h, m] = time.split(':').map(Number);
-    const passed = now.getHours() * 60 + now.getMinutes() - (h * 60 + m) > JUST_PASSED_MIN;
+    const passed = now.getHours() * 60 + now.getMinutes() - (h * 60 + m) > justPassed;
     return { date: ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + (passed ? 1 : 0))), time };
+}
+
+/** "Operando ahora. El último bus sale a las 11:00 pm." */
+function serviceOf(schedules?: ScheduleEntry[] | null): string | undefined {
+    const service = serviceNow(schedules);
+    return service ? serviceText(service) : undefined;
 }
 
 /** A route as the tools list it: enough for detalle_ruta and buses_en_vivo. */
@@ -104,6 +110,7 @@ const routeRow = (r: RouteSearchResult) => ({
     nombre: r.nombre,
     tipo: r.tipoServicio,
     opera_ahora: isActiveNow(r.horarios?.data),
+    servicio: serviceOf(r.horarios?.data),
 });
 
 
@@ -154,18 +161,23 @@ function describeSharedTrip(trip: SharedTrip, state: ShareState | null) {
 
 function summarizeItinerary(it: Itinerary, i: number) {
     const times = tripTimes(it);
+    const day = it.departsAt ? ymd(bogotaNow(new Date(it.departsAt))) : null;
     return {
         opcion: i + 1,
+        // The hours don't say which day they are
+        ...(day && day !== ymd(bogotaNow()) ? { dia: day } : {}),
         ...(times ? { sale: times.departs, llega: times.arrives } : {}),
         duracion_min: it.durationMin,
         caminata_m: it.walkMeters,
         transbordos: it.transfers,
+        ...(it.fare ? { pasaje_total: it.fare } : {}),
         etiquetas: it.tags.map((t) => TAG_LABELS[t]),
         tramos: it.legs.map((l) =>
             l.mode === 'WALK'
                 ? `Caminar ${l.durationMin} min (${l.distanceText}) hasta ${l.to.name}`
                 : `${l.line?.code} hacia ${l.line?.longName}: subir en ${l.from.name}${l.startsAt ? ` (${bogotaClock(l.startsAt)})` : ''}, bajar en ${l.to.name} (${(l.stops?.length || 0) + 1} paradas, ${l.durationMin} min)`,
         ),
+        ...(it.legs.some((l) => l.lastBus) ? { ultimos_buses_del_dia: it.legs.flatMap((l) => (l.lastBus ? [l.line!.code] : [])) } : {}),
         ...(it.legs.some((l) => l.detour)
             ? { desvios: it.legs.flatMap((l) => (l.detour ? [`${l.line?.code}: desvío entre ${l.detour.from} y ${l.detour.to}${l.detour.boarding ? '; puede no parar donde se sube' : ''}${l.detour.alighting ? '; puede no parar donde se baja' : ''}`] : [])) }
             : {}),
@@ -206,20 +218,24 @@ export function createTools(emit: Emit, ctx: AssistantContext, { appOrigin }: To
             origen: placeSchema.describe('Punto de partida'),
             destino: placeSchema.describe('Punto de llegada'),
             hora_salida: z.string().regex(/^\d{1,2}:\d{2}$/).optional().describe('Hora de salida en formato 24h HH:mm, solo si el usuario quiere salir a otra hora'),
-            fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Fecha YYYY-MM-DD. Sin ella, hora_salida es la próxima vez que sea esa hora (hoy o mañana)'),
+            hora_llegada: z.string().regex(/^\d{1,2}:\d{2}$/).optional().describe('Hora a la que hay que estar en el destino, en formato 24h HH:mm ("tengo que llegar a las 8"). No se combina con hora_salida'),
+            fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Fecha YYYY-MM-DD. Sin ella, la hora es la próxima vez que sea esa hora (hoy o mañana)'),
         }),
         run: (input, callId) =>
             track(emit, 'planear_viaje', `Planeando tu viaje a ${input.destino.nombre}…`, callId, async () => {
                 const from: PlanPlace = { name: input.origen.nombre, lat: input.origen.lat, lng: input.origen.lng };
                 const to: PlanPlace = { name: input.destino.nombre, lat: input.destino.lat, lng: input.destino.lng };
-                const when = scheduledDeparture(input.hora_salida, input.fecha);
-                const itineraries = await planTrip(from, to, when);
+                // Nobody asks how to be somewhere ten minutes ago
+                const asked = input.hora_llegada ? momentAsked(input.hora_llegada, input.fecha, 0) : momentAsked(input.hora_salida, input.fecha);
+                const when = asked && { ...asked, ...(input.hora_llegada ? { llegar: '1' as const } : {}) };
+                const itineraries = await planTrip(from, to, asked && { ...asked, ...(input.hora_llegada ? { arriveBy: true } : {}) });
                 if (!itineraries.length) return 'El planeador no encontró opciones para ese trayecto. Sugiere revisar los puntos o intentar otra hora.';
                 const top = itineraries.slice(0, 3);
                 emit({ type: 'card', card: { kind: 'itineraries', from, to, itineraries: top, when } });
                 return json({
                     // Say which day: the hours below don't carry it
                     ...(when ? { fecha: when.date } : {}),
+                    ...(input.hora_llegada && !itineraries[0].tags.includes('latest') ? { aviso: `Ninguna opción llega a las ${input.hora_llegada}: estas son las que llegan más pronto.` } : {}),
                     opciones: top.map(summarizeItinerary),
                     ...(appOrigin ? { abrir_en_transmi: appOrigin + plannerUrl(from, to, when) } : { nota: 'La app ya muestra estas opciones como tarjetas.' }),
                 });
@@ -270,6 +286,7 @@ export function createTools(emit: Emit, ctx: AssistantContext, { appOrigin }: To
                     nombre: route.name,
                     tipo: route.serviceType,
                     opera_ahora: activeNow,
+                    servicio: serviceOf(route.schedules),
                     horarios: route.schedules.map((h) => `${h.convencion} ${h.hora_inicio}–${h.hora_fin}`),
                     paradas: route.stops.slice(0, 80).map((s) => s.name),
                 });

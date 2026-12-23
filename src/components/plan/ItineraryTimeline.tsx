@@ -54,6 +54,11 @@ function RideStep({ leg, at }: { leg: PlanLeg; at: string }) {
                         <p className="text-12 text-muted-foreground">{leg.durationMin} min · {leg.distanceText}</p>
                     </div>
                 </div>
+                {leg.lastBus && (
+                    <p className="mt-2 flex items-center gap-1.5 text-12 font-medium text-warning">
+                        <Clock3 className="w-3.5 h-3.5 shrink-0" /> Es de los últimos {line.code} de hoy: si lo pierdes, puede que no haya otro.
+                    </p>
+                )}
                 {!!leg.suspendedStops && (
                     <p className="mt-2 flex items-center gap-1.5 text-12 font-medium text-warning">
                         <AlertTriangle className="w-3.5 h-3.5" />

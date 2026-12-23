@@ -28,20 +28,14 @@ import RouteBadge from '@/components/transit/RouteBadge';
 import ArrivalBoard from '@/components/transit/ArrivalBoard';
 import NextDepartureHint from '@/components/plan/NextDepartureHint';
 import { useClock } from '@/hooks/useClock';
-import { leavesIn, plannerUrl, stopLabel, TAG_LABELS, transferText, tripTimes, ymd } from '@/components/plan/utils';
+import { leavesIn, otherDay, pesos, plannerUrl, stopLabel, TAG_LABELS, transferText, tripTimes } from '@/components/plan/utils';
 import { formatDistance } from '@/lib/geo';
+import { stopHref } from '@/lib/routes';
 import { bogotaNow, CONVENTION_LABELS, formatClock, serviceDay } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 
 const shell = 'rounded-2xl border border-border bg-card overflow-hidden';
 
-/** "mié 23 dic" when the trip isn't today, so its times aren't taken for today's. */
-function otherDay(departsAt: number | undefined, now: number): string | null {
-    if (!departsAt || !now) return null;
-    const day = bogotaNow(new Date(departsAt));
-    if (ymd(day) === ymd(bogotaNow(new Date(now)))) return null;
-    return day.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[.,]| de(?= )/g, '');
-}
 
 /**
  * Trip options from the assistant: the chosen option in full (one clear action),
@@ -93,7 +87,7 @@ function ItinerariesCard({ card }: { card: Extract<AssistantCard, { kind: 'itine
                 {it.tags.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                         {it.tags.map((t) => (
-                            <span key={t} className={cn('rounded-full px-2 py-0.5 text-11 font-semibold', t === 'fastest' ? 'bg-foreground text-background' : 'bg-secondary text-secondary-foreground')}>
+                            <span key={t} className={cn('rounded-full px-2 py-0.5 text-11 font-semibold', t === 'fastest' || t === 'latest' ? 'bg-foreground text-background' : 'bg-secondary text-secondary-foreground')}>
                                 {TAG_LABELS[t] || t}
                             </span>
                         ))}
@@ -124,6 +118,7 @@ function ItinerariesCard({ card }: { card: Extract<AssistantCard, { kind: 'itine
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-12 text-muted-foreground">
                     <span className="inline-flex items-center gap-1"><Footprints className="h-3.5 w-3.5" />{formatDistance(it.walkMeters)} a pie</span>
                     <span className="inline-flex items-center gap-1"><Repeat className="h-3.5 w-3.5" />{transferText(transfers)}</span>
+                    {it.fare && <span className="tabular" aria-label={`Pasaje: ${pesos(it.fare)}`}>{pesos(it.fare)}</span>}
                 </div>
                 {gone ? (
                     <p className="mt-2 text-13 text-muted-foreground">Estos buses ya salieron. Toca “Ver detalles” para ver los próximos.</p>
@@ -311,8 +306,8 @@ export default function AssistantCardView({ card }: { card: AssistantCard }) {
             return (
                 <div className="space-y-2">
                     <ArrivalBoard paradero={card.paradero} title={card.title} limit={5} compact highlight={card.route} />
-                    <Link href={`/mapa?estacion=${encodeURIComponent(card.paradero)}`} className="inline-flex items-center gap-1 px-1 text-12 font-semibold text-muted-foreground hover:text-foreground">
-                        Ver la estación en el mapa <ArrowRight className="h-3.5 w-3.5" />
+                    <Link href={stopHref(card.paradero)} className="inline-flex items-center gap-1 px-1 text-12 font-semibold text-muted-foreground hover:text-foreground">
+                        Ver la estación <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                 </div>
             );

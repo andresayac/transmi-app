@@ -13,6 +13,7 @@ export interface PlanPlace {
 
 export interface PlanStop {
     id: string;
+    /** Where a ride starts, TransMi's code of that station or stop ("TM0002", "151A01"), as in /estacion/… */
     code: string;
     name: string;
     lat: number;
@@ -47,6 +48,8 @@ export interface PlanLeg {
     endsAt?: number;
     /** Rides: minutes at the stop before the bus leaves */
     waitMin?: number;
+    /** Rides: after this one there may not be another today */
+    lastBus?: boolean;
     /** Rides: its buses leave their usual way between these two stops */
     detour?: {
         from: string;
@@ -67,13 +70,18 @@ export interface Itinerary {
     walkMeters: number;
     walkMin: number;
     transfers: number;
+    /** Pesos for the whole trip, transfers included */
+    fare?: number;
     legs: PlanLeg[];
     bounds: [LngLat, LngLat] | null;
     tags: ItineraryTag[];
 }
 
-/** 'fastest' is the one that arrives first, which isn't always the shortest: that one may leave later */
-export type ItineraryTag = 'fastest' | 'fewest-transfers' | 'least-walking';
+/**
+ * 'fastest' is the one that arrives first, which isn't always the shortest: that one may leave later.
+ * 'latest' is the one that leaves last, among those that get there by the time that was asked for.
+ */
+export type ItineraryTag = 'fastest' | 'latest' | 'fewest-transfers' | 'least-walking';
 
 export interface PlanResponse {
     itineraries: Itinerary[];

@@ -16,9 +16,12 @@ export function sameDirection(a: string, b: string): boolean {
     return !!x && !!y && (x.includes(y) || y.includes(x));
 }
 
-/** Pick the soonest arrival of a route, preferring the requested direction when the feed has it. */
-export function nextArrivalFor<T extends { code: string; destination: string; minutes: number | null }>(arrivals: T[], code: string, direction: string): T | null {
-    const sameRoute = arrivals.filter((a) => a.code.toUpperCase() === code.toUpperCase() && a.minutes !== null);
+/**
+ * Pick the soonest arrival of a route, preferring the requested direction when the feed has it.
+ * `at`: where the rider waits. At a portal, a bus "to" that portal ends there.
+ */
+export function nextArrivalFor<T extends { code: string; destination: string; minutes: number | null }>(arrivals: T[], code: string, direction: string, at = ''): T | null {
+    const sameRoute = arrivals.filter((a) => a.code.toUpperCase() === code.toUpperCase() && a.minutes !== null && !(at && sameDirection(a.destination, at)));
     const matching = sameRoute.filter((a) => sameDirection(a.destination, direction));
     return [...(matching.length ? matching : sameRoute)].sort((a, b) => a.minutes! - b.minutes!)[0] || null;
 }

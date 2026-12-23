@@ -117,6 +117,64 @@ describe('planTrip', () => {
         expect(legs.reduce((sum, l) => sum + l.durationMin, 0)).toBeLessThan(durationMin - 4);
     });
 
+    it('has the fare, the code of the stops, and the last buses of the day', async () => {
+        const night = {
+            ...direct, departure_time: time('22:47:50'), arrival_time: time('23:51:39'),
+            steps: [walk('4 min', '355 m'), ride('K54', '22:52:45', '23:43:57', '51 min', { id: '7', code: '007A06_TM', name: 'Usme', location: spot }), walk('7 min', '581 m')],
+        };
+        answers = [
+            ['planeador', { body: { data: { routes: [{ fare: { value: 3550 }, legs: [night] }] } } }],
+            ['getParaderosList', { body: { listParadas: [{ ...stop('7'), codigo: '007A06' }] } }],
+            ['searchRutaByTipo', { body: { lista_rutas: [{ id: '1', codigo: 'K54', nombre: 'Destino', horarios: { data: [{ convencion: 'L-S', hora_inicio: '4:00 AM', hora_fin: '11:00 PM' }] } }] } }],
+            noTroncales,
+        ];
+        const { planTrip } = await transit();
+        const [option] = await planTrip(usme, calle26);
+        expect(option.fare).toBe(3550);
+        expect(option.legs[1]).toMatchObject({ lastBus: true, from: { id: '7', code: '007A06' } });
+    });
+
+    it('at night offers the first trips of the morning', async () => {
+        const tomorrow = (hhmmss: string) => at(hhmmss) + 86400000;
+        const early = { ...direct, departure_time: { value: tomorrow('03:45:00') / 1000 }, arrival_time: { value: tomorrow('04:54:00') / 1000 }, steps: [] };
+        answers = [['time=03', plan(early)], ['planeador', plan()]];
+        const { planTrip } = await transit();
+        const [option] = await planTrip(usme, calle26, { date: '2026-12-22', time: '23:50' });
+        expect(option.departsAt).toBe(tomorrow('03:45:00'));
+        expect(asked.some((url) => url.includes('date=2026-12-23') && url.includes('time=03'))).toBe(true);
+        // By day, nothing is nothing
+        expect(await planTrip(usme, calle26, { date: '2026-12-23', time: '15:00' })).toEqual([]);
+    });
+
+    it("doesn't leave anyone at a stop until the morning", async () => {
+        const stranded = { ...direct, departure_time: time('19:30:00'), arrival_time: time('22:40:00'), steps: [ride('B905', '19:35:00', '19:55:00', '20 min'), ride('330', '22:00:00', '22:40:00', '40 min')] };
+        const slower = { ...direct, departure_time: time('19:37:00'), arrival_time: time('22:50:00') };
+        answers = [['planeador', [plan(stranded, slower), plan(stranded)]]];
+        const { planTrip } = await transit();
+        expect((await planTrip(usme, calle26)).map((o) => o.departsAt)).toEqual([at('19:37:00')]);
+        // Unless there's nothing else
+        later(60);
+        expect(await planTrip(usme, calle26)).toHaveLength(1);
+    });
+
+    it('"llegar a las…": the last one to leave, among those that get there in time', async () => {
+        // Whenever it's asked, a bus every 20 minutes that takes an hour
+        answers = [['planeador', (url) => {
+            const [, h, m] = url.match(/time=(\d\d)%3A(\d\d)/) ?? [null, '13', '12'];
+            const first = Math.ceil((Number(h) * 60 + Number(m)) / 20) * 20 * 60 + at('00:00:00') / 1000;
+            return plan(...[first, first + 1200].map((leaves) => ({ ...direct, durationValue: 3600, departure_time: { value: leaves }, arrival_time: { value: leaves + 3600 } })));
+        }]];
+        const { planTrip } = await transit();
+        const byHour = (hour: string) => planTrip(usme, calle26, { date: '2026-12-22', time: hour, arriveBy: true });
+        // The earlier ones are no better at anything
+        expect(await byHour('18:00')).toMatchObject([{ departsAt: at('17:00:00'), arrivesAt: at('18:00:00'), tags: ['latest'] }]);
+        expect(asked.filter((url) => url.includes('planeador')).length).toBeLessThanOrEqual(4);
+
+        // It's 13:12, and nothing gets there by 13:30: the soonest ones
+        const [soonest] = await byHour('13:30');
+        expect(soonest).toMatchObject({ arrivesAt: at('14:20:00'), tags: ['fastest'] });
+    });
+
     it('still works if the planner stops sending times', async () => {
         const bare = (durationValue: number) => ({ ...direct, durationValue, departure_time: undefined, arrival_time: undefined });
         answers = [['planeador', plan(bare(4000), bare(3000))]];

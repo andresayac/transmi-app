@@ -1,13 +1,15 @@
 'use client';
 
-import { ChevronRight, Footprints, Repeat, TriangleAlert } from 'lucide-react';
+import { ChevronRight, Clock3, Footprints, Repeat, TriangleAlert } from 'lucide-react';
 import type { Itinerary } from '@/types/transit';
 import SegmentBar from '@/components/transit/SegmentBar';
 import { formatDistance } from '@/lib/geo';
 import NextDepartureHint from './NextDepartureHint';
 import { useClock } from '@/hooks/useClock';
-import { leavesIn, TAG_LABELS, transferCount, transferText, tripTimes } from './utils';
+import { leavesIn, pesos, TAG_LABELS, transferCount, transferText, tripTimes } from './utils';
 import { cn } from '@/lib/utils';
+
+const SOON_MIN = 45;
 
 interface ItineraryCardProps {
     itinerary: Itinerary;
@@ -28,6 +30,9 @@ export default function ItineraryCard({ itinerary, departAt, live, onSelect, onP
     const times = tripTimes(itinerary, departAt);
     const wait = leavesIn(itinerary, useClock());
     const gone = live && wait !== null && wait < -1;
+    // For a trip that starts in hours, the bus that comes now says nothing
+    const soon = live && !gone && (wait === null || wait < SOON_MIN);
+    const last = [...new Set(itinerary.legs.filter((l) => l.lastBus).map((l) => l.line!.code))];
 
     return (
         <button
@@ -51,13 +56,13 @@ export default function ItineraryCard({ itinerary, departAt, live, onSelect, onP
                     )}
                     {gone ? (
                         <p className="mt-0.5 text-13 text-muted-foreground">Ya salió: actualiza las opciones</p>
-                    ) : live && wait !== null && wait >= 5 && (
+                    ) : soon && wait !== null && wait >= 5 && (
                         <p className="mt-0.5 text-13 text-muted-foreground">Sales en {wait} min</p>
                     )}
                 </div>
                 <div className="flex flex-wrap justify-end gap-1.5 max-w-[55%]">
                     {itinerary.tags.map((t) => (
-                        <span key={t} className={cn('px-2 py-0.5 rounded-full text-11 font-semibold', t === 'fastest' ? 'bg-foreground text-background' : 'bg-secondary text-foreground')}>
+                        <span key={t} className={cn('px-2 py-0.5 rounded-full text-11 font-semibold', t === 'fastest' || t === 'latest' ? 'bg-foreground text-background' : 'bg-secondary text-foreground')}>
                             {TAG_LABELS[t]}
                         </span>
                     ))}
@@ -69,6 +74,7 @@ export default function ItineraryCard({ itinerary, departAt, live, onSelect, onP
             <div className="mt-3 flex items-center gap-4 text-13 text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5"><Footprints className="w-3.5 h-3.5" />{formatDistance(itinerary.walkMeters)}</span>
                 <span className="inline-flex items-center gap-1.5"><Repeat className="w-3.5 h-3.5" />{transferText(transfers)}</span>
+                {itinerary.fare && <span className="tabular" aria-label={`Pasaje: ${pesos(itinerary.fare)}`}>{pesos(itinerary.fare)}</span>}
                 <ChevronRight className="w-4 h-4 ml-auto" />
             </div>
 
@@ -78,7 +84,35 @@ export default function ItineraryCard({ itinerary, departAt, live, onSelect, onP
                 </p>
             )}
 
-            {live && !gone && firstRide && <NextDepartureHint leg={firstRide} className="mt-2.5" />}
+            {last.length > 0 && (
+                <p className="mt-2.5 flex items-center gap-1.5 text-13 font-medium text-warning">
+                    <Clock3 className="w-3.5 h-3.5 shrink-0" /> {last.join(' y ')}: de los últimos buses de hoy
+                </p>
+            )}
+
+            {soon && firstRide && <NextDepartureHint leg={firstRide} className="mt-2.5" />}
+        </button>
+    );
+}
+
+/** An option much like the one above it: only what changes. */
+export function ItineraryLine({ itinerary, departAt, onSelect, onPreview, onMap = false }: Omit<ItineraryCardProps, 'live'>) {
+    const times = tripTimes(itinerary, departAt);
+    return (
+        <button
+            type="button"
+            onClick={onSelect}
+            onMouseEnter={onPreview}
+            onFocus={onPreview}
+            aria-current={onMap || undefined}
+            aria-label={`Opción de ${itinerary.durationMin} minutos${times ? `, sales ${times.departs} y llegas ${times.arrives}` : ''}, ${transferText(transferCount(itinerary))}`}
+            className={cn('route-card w-full rounded-xl px-3 py-2.5 text-left hover:bg-accent focus-visible:bg-accent', onMap && 'bg-accent')}
+        >
+            <span className="flex items-baseline justify-between gap-3 text-14 tabular">
+                <span>{times && <>{times.departs} → <span className="font-semibold">{times.arrives}</span></>}</span>
+                <span className="text-13 text-muted-foreground">{itinerary.durationMin} min</span>
+            </span>
+            <SegmentBar legs={itinerary.legs} className="mt-1.5 h-6" />
         </button>
     );
 }
