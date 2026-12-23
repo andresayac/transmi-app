@@ -21,6 +21,10 @@ export const routeMapHref = (route: RouteName & { id: string }) =>
     `/mapa?${new URLSearchParams({ id: route.id, nombre: route.nombre, codigo: route.codigo })}`;
 export const stopMapHref = (codigo: string) => `/mapa?estacion=${encodeURIComponent(codigo)}`;
 
+/** A route's hours, stops and streets */
+export const routeDetailUrl = (route: RouteName & { id: string }) =>
+    `/api/routes/detail?${new URLSearchParams({ id: route.id, nombre: route.nombre, codigo: route.codigo })}`;
+
 /** The route an address names. Codes are typed in any case. */
 export function routeAt<T extends RouteName>(routes: T[], code: string, slug: string): T | null {
     return routesWithCode(routes, code).find((route) => slugOf(route.nombre) === slug) ?? null;

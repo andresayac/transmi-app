@@ -21,7 +21,7 @@ import { useLiveData } from '@/hooks/useLiveData';
 import { colorForRouteCode } from '@/lib/color';
 import { skippedStops } from '@/lib/detours';
 import { liveBusesText } from '@/lib/liveReading';
-import { routeMapHref, systemName } from '@/lib/routes';
+import { routeDetailUrl, routeMapHref, systemName } from '@/lib/routes';
 import { bogotaNow, operatesToday, serviceNow, serviceText } from '@/lib/schedule';
 import { cn, upperFirst } from '@/lib/utils';
 import { routeShare } from '@/utils/share';
@@ -31,15 +31,13 @@ import type { LiveBus, RouteDetailNormalized } from '@/types/transit';
 const NO_BUSES: LiveBus[] = [];
 
 /** A route's own page: whether it's running, its hours, its stops with the buses moving along, and the other ways it runs. */
-export default function RouteView({ route, others }: { route: RouteSearchResult; others: RouteSearchResult[] }) {
+export default function RouteView({ route, others, notice }: { route: RouteSearchResult; others: RouteSearchResult[]; notice?: React.ReactNode }) {
     const router = useRouter();
     const { isFavorite, toggleFavorite } = useFavorites();
     const saved = isFavorite(route.id);
     const [stopIndex, setStopIndex] = useState<number | null>(null);
 
-    const { data: detail, error, refresh } = useLiveData<RouteDetailNormalized>(
-        `/api/routes/detail?${new URLSearchParams({ id: route.id, nombre: route.nombre, codigo: route.codigo })}`,
-    );
+    const { data: detail, error, refresh } = useLiveData<RouteDetailNormalized>(routeDetailUrl(route));
     const detours = useDetours()(route.id);
     const schedules = route.horarios?.data ?? [];
     const color = detail?.color ?? colorForRouteCode(route.codigo, route.color);
@@ -66,6 +64,7 @@ export default function RouteView({ route, others }: { route: RouteSearchResult;
 
             <main className="px-4 pt-5 lg:mx-auto lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-x-12 lg:px-8 lg:pt-2">
                 <div className="space-y-5 lg:col-start-1">
+                    {notice}
                     <div className="flex items-center gap-4">
                         <RouteBadge code={route.codigo} color={color} size="xl" inactive={service?.state === 'closed'} />
                         <div className="min-w-0">

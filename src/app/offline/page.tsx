@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Bookmark, Compass, Navigation, RotateCw, WifiOff } from 'lucide-react';
 import AppHeader from '@/components/layout/AppHeader';
+import OfflineRoute, { routeAddress } from '@/components/ruta/OfflineRoute';
 import { useAppStore, useHydrated } from '@/stores/app';
 
 const CHECK_MS = 5000;
@@ -16,10 +18,16 @@ function wanted(): string {
 
 const retry = () => window.location.replace(wanted());
 
-/** Where the service worker sends a page that needs internet when there isn't any. */
+/** The address doesn't change while this page is open */
+const never = () => () => undefined;
+
+/** Where the service worker sends a page that needs internet when there isn't any. A route's opens from what the phone keeps. */
 export default function OfflinePage() {
+    const router = useRouter();
     const hydrated = useHydrated();
     const trip = useAppStore((s) => s.activeTrip);
+    const asked = useSyncExternalStore(never, wanted, () => null);
+    const route = asked ? routeAddress(asked) : null;
 
     // Opens what was asked for once TransMi answers. The phone saying "online" isn't enough: a Wi-Fi without internet says it too
     useEffect(() => {
@@ -27,7 +35,10 @@ export default function OfflinePage() {
         const check = async () => {
             if (document.hidden) return;
             const answer = await fetch('/manifest.json', { method: 'HEAD', cache: 'no-store' }).catch(() => null);
-            if (answer?.ok && !leaving) retry();
+            if (!answer?.ok || leaving) return;
+            // Reading a route's hours: its page takes over without a blank screen or losing the place
+            if (routeAddress(wanted())) router.replace(wanted(), { scroll: false });
+            else retry();
         };
         const leave = () => { leaving = true; };
         const timer = setInterval(check, CHECK_MS);
@@ -39,11 +50,11 @@ export default function OfflinePage() {
             window.removeEventListener('online', check);
             window.removeEventListener('beforeunload', leave);
         };
-    }, []);
+    }, [router]);
 
     const row = 'flex items-center gap-3 py-3.5 text-15 font-medium';
 
-    return (
+    const page = (
         <div className="safe-bottom">
             <AppHeader title="Sin conexión" width="narrow" />
             <main className="px-4 pt-8 lg:max-w-3xl lg:mx-auto lg:px-8">
@@ -59,10 +70,11 @@ export default function OfflinePage() {
                     {hydrated && trip && (
                         <Link href="/viaje" className={row}><Navigation className="h-5 w-5 shrink-0" /> Tu viaje a {trip.to.name}</Link>
                     )}
-                    <Link href="/favoritos" className={row}><Bookmark className="h-5 w-5 shrink-0" /> Tus lugares y rutas guardadas</Link>
-                    <Link href="/explorar" className={row}><Compass className="h-5 w-5 shrink-0" /> Estaciones y troncales que ya consultaste</Link>
+                    <Link href="/favoritos" className={row}><Bookmark className="h-5 w-5 shrink-0" /> Tus rutas guardadas, con horarios y paradas</Link>
+                    <Link href="/explorar" className={row}><Compass className="h-5 w-5 shrink-0" /> Los horarios de las demás rutas</Link>
                 </div>
             </main>
         </div>
     );
+    return route ? <OfflineRoute {...route} missing={page} /> : page;
 }

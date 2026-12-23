@@ -6,6 +6,7 @@ import { useLiveBuses } from '@/hooks/useLiveBuses';
 import { api } from '@/lib/api';
 import { colorForRouteCode } from '@/lib/color';
 import { liveBusesText } from '@/lib/liveReading';
+import { routeDetailUrl } from '@/lib/routes';
 import { operatesToday } from '@/lib/schedule';
 import type { LiveBus, RouteDetailNormalized } from '@/types/transit';
 import type { MapRoute, StoredMultiRoute } from './types';
@@ -29,8 +30,7 @@ function toMapRoute(r: StoredMultiRoute, multi: boolean): MapRoute {
     };
 }
 
-const fetchDetail = (r: MapRoute) =>
-    api<RouteDetailNormalized>(`/api/routes/detail?id=${encodeURIComponent(r.id)}&nombre=${encodeURIComponent(r.nombre)}&codigo=${encodeURIComponent(r.codigo)}`);
+const fetchDetail = (r: MapRoute) => api<RouteDetailNormalized>(routeDetailUrl(r));
 
 /** The routes on the map: their streets, stops and timetable, and their buses while they're visible. */
 export function useMapRoutes(initial: StoredMultiRoute[], multi: boolean) {

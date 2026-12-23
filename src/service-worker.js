@@ -8,12 +8,15 @@
  * - Build files: saved copy first (their names change with their content).
  * - Catalogs (stations, troncales, recharge points, fare, routes): saved copy
  *   first and refreshed behind; after a day, the network first.
+ * - The rider's saved routes: kept apart, so no other catalog takes their place
+ *   (see components/pwa/KeepRoutes.tsx).
  * - Everything live (buses, arrivals, plans, assistant): always the network.
  */
 const BUILD = '__BUILD__';
 const PAGES = `transmi-pages-${BUILD}`;
 const STATIC = `transmi-static-${BUILD}`;
 const DATA = `transmi-data-${BUILD}`;
+const SAVED = `transmi-saved-${BUILD}`;
 
 const OFFLINE = '/offline';
 /** Without these there's nothing to open: if they can't be saved, the previous worker stays */
@@ -58,7 +61,7 @@ self.addEventListener('install', (event) => event.waitUntil(saveShell()));
 
 self.addEventListener('activate', (event) => {
     event.waitUntil((async () => {
-        const current = [PAGES, STATIC, DATA];
+        const current = [PAGES, STATIC, DATA, SAVED];
         const names = await caches.keys();
         await Promise.all(names.filter((name) => name.startsWith('transmi-') && !current.includes(name)).map((name) => caches.delete(name)));
         await self.clients.claim();
@@ -93,9 +96,17 @@ async function buildFile(request) {
 /** "no-store" answers are incomplete or about this minute: never saved. */
 const savable = (response) => response.ok && !/no-store/i.test(response.headers.get('Cache-Control') || '');
 
+/** Kept by its id: the address also has the name, and TransMilenio changes the names. */
+function keptAs(address) {
+    const url = new URL(address, self.location.origin);
+    return url.pathname === '/api/routes/detail' ? `${url.origin}${url.pathname}?id=${url.searchParams.get('id')}` : url.href;
+}
+
+const ageOf = (response) => Date.now() - Date.parse(response.headers.get('Date') || '');
+
 async function catalog(event) {
     const cache = await caches.open(DATA);
-    const saved = await cache.match(event.request);
+    const saved = await cache.match(event.request) || await (await caches.open(SAVED)).match(keptAs(event.request.url));
     const fresh = fetch(event.request).then(async (response) => {
         if (savable(response)) {
             await cache.put(event.request, response.clone());
@@ -105,12 +116,25 @@ async function catalog(event) {
         return response;
     });
     if (!saved) return fresh;
-    const age = Date.now() - Date.parse(saved.headers.get('Date') || '');
-    if (age < CATALOG_FRESH_MS) {
+    if (ageOf(saved) < CATALOG_FRESH_MS) {
         event.waitUntil(fresh.catch(() => undefined));
         return saved;
     }
     return fresh.then((response) => (response.ok ? response : saved), () => saved);
+}
+
+/** The saved routes' answers, and only those: one that's no longer saved goes away. */
+async function keep(urls, freshMs) {
+    const cache = await caches.open(SAVED);
+    const wanted = new Map(urls.map((url) => [keptAs(url), url]));
+    for (const request of await cache.keys()) if (!wanted.has(request.url)) await cache.delete(request);
+    // One by one: this can wait, what the rider is looking at can't
+    for (const [name, url] of wanted) {
+        const saved = await cache.match(name);
+        if (saved && ageOf(saved) < freshMs) continue;
+        const response = await fetch(url).catch(() => null);
+        if (response && savable(response)) await cache.put(name, response);
+    }
 }
 
 self.addEventListener('fetch', (event) => {
@@ -125,12 +149,13 @@ self.addEventListener('fetch', (event) => {
     // Anything else goes straight to the network
 });
 
-// ─── Updates (see components/pwa/AppUpdates.tsx) ────────
+// ─── What the app asks (see AppUpdates.tsx and KeepRoutes.tsx, in components/pwa) ──
 
 self.addEventListener('message', (event) => {
-    const { type } = event.data || {};
+    const { type, urls, freshMs } = event.data || {};
     if (type === 'build' && event.ports[0]) event.ports[0].postMessage(BUILD);
     if (type === 'activate') self.skipWaiting();
+    if (type === 'keep') event.waitUntil(keep(urls, freshMs));
 });
 
 // ─── Notifications ──────────────────────────────────────

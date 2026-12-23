@@ -6,6 +6,7 @@ import SideRail from '@/components/layout/SideRail';
 import ThemeSync, { themeBootScript } from '@/components/layout/ThemeSync';
 import { ToastProvider } from '@/components/ui/Toast';
 import AppUpdates from '@/components/pwa/AppUpdates';
+import KeepRoutes from '@/components/pwa/KeepRoutes';
 import OfflineNotice from '@/components/pwa/OfflineNotice';
 import { installBootScript } from '@/hooks/useInstall';
 
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <BottomNav />
           <OfflineNotice />
           <AppUpdates />
+          <KeepRoutes />
         </ToastProvider>
       </body>
     </html>
