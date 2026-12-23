@@ -6,8 +6,13 @@ import path from 'node:path';
 /**
  * TransMi keeps its little server-side state (shared trips, trip alerts) as JSON
  * files under DATA_DIR (default ./.data): nothing to install, survives restarts.
+ *
+ * Where that is gets decided when it runs: without the marks, the build takes the
+ * whole project for data and packs it with the server.
  */
-export const dataPath = (...parts: string[]) => path.join(process.env.DATA_DIR || path.join(process.cwd(), '.data'), ...parts);
+const dataDir = () => process.env.DATA_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), '.data');
+
+export const dataPath = (...parts: string[]) => path.join(/*turbopackIgnore: true*/ dataDir(), ...parts);
 
 /** Write atomically (temp file + rename), so a crash never leaves half a file. */
 export async function writeJson(file: string, value: unknown) {
