@@ -14,12 +14,28 @@ const dataDir = () => process.env.DATA_DIR || path.join(/*turbopackIgnore: true*
 
 export const dataPath = (...parts: string[]) => path.join(/*turbopackIgnore: true*/ dataDir(), ...parts);
 
-/** Write atomically (temp file + rename), so a crash never leaves half a file. */
-export async function writeJson(file: string, value: unknown) {
-    await fs.mkdir(path.dirname(file), { recursive: true });
-    const temp = `${file}.${process.pid}.tmp`;
-    await fs.writeFile(temp, JSON.stringify(value));
-    await fs.rename(temp, file);
+/** The last write under way of each file. Shared by every copy of this module that the server loads */
+const g = globalThis as typeof globalThis & { __writing?: Map<string, Promise<void>> };
+const writing = (g.__writing ??= new Map());
+
+/**
+ * Write atomically (temp file + rename), so a crash never leaves half a file.
+ * One at a time per file: two at once would take each other's temp file, and
+ * the older one could land last.
+ */
+export function writeJson(file: string, value: unknown): Promise<void> {
+    const text = JSON.stringify(value);
+    const before = writing.get(file) ?? Promise.resolve();
+    const turn = before.catch(() => undefined).then(async () => {
+        await fs.mkdir(path.dirname(file), { recursive: true });
+        const temp = `${file}.${process.pid}.tmp`;
+        await fs.writeFile(temp, text);
+        await fs.rename(temp, file);
+    });
+    writing.set(file, turn);
+    const leave = () => { if (writing.get(file) === turn) writing.delete(file); };
+    turn.then(leave, leave);
+    return turn;
 }
 
 export async function readJson<T>(file: string): Promise<T | null> {
