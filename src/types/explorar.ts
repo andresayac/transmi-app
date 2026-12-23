@@ -13,15 +13,15 @@ export interface Estacion {
     direccion: string;
     coordenada?: string;
     sistema?: string | null;
+    /** No bus stops here for now */
+    closed?: boolean;
 }
 
 export interface ZonaOperacional {
     id: string;
     nombre: string;
-    estado: string;
-    nombreZonal: string;
-    correo: string;
-    cantiad: string; // typo from API
+    /** How many routes it has ("cantiad": the feed's own typo) */
+    cantiad: string;
 }
 
 export interface Parada {
@@ -34,20 +34,3 @@ export interface Parada {
     sistema: string;
 }
 
-export interface BusETA {
-    vehicleid: number;
-    etiqueta: string;
-    lasttime: string;
-    acessiblidad: string;
-    estadobus: string;
-    longitud: number;
-    latitud: number;
-    posicion: number;
-    time: number;
-    distancia: number;
-    labeltiempo: string;
-    angulo: number;
-    ruta_extraida: string;
-    destino_limpio: string;
-    estacion_parada: string;
-}

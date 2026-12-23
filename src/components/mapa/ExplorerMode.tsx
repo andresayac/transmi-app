@@ -6,18 +6,20 @@ import type { Map as MapboxMap } from 'mapbox-gl';
 import { LocateFixed, Search, X } from 'lucide-react';
 import BottomSheet from '@/components/ui/BottomSheet';
 import { useToast } from '@/components/ui/Toast';
-import { transmilenioApi } from '@/services/transmilenio';
+
+import { getStationCatalog } from '@/services/stationCatalog';
 import { haversine, formatDistance } from '@/lib/geo';
 import { panelPadding } from '@/lib/layout';
-import { ROUTE_COLORS } from '@/utils/constants';
+import { matchStops, routeMapHref } from '@/lib/routes';
+import { comparisonHref, toCompare } from '@/stores/compare';
 import type { StationMapEntry } from '@/types/station';
 import type { RouteSearchResult } from '@/types/route';
 import { cn } from '@/lib/utils';
-import type { ServiceLayers, StoredMultiRoute } from './types';
+import type { ServiceLayers } from './types';
 import { useStationsLayer } from './useStationsLayer';
 import { usePointsLayer } from './usePointsLayer';
 import StationSheet from './StationSheet';
-import { LoadingPill } from './RoutesMode';
+import { LoadingPill } from './RouteStates';
 
 type SistemaFilter = 'all' | 'TransMilenio' | 'TransMiZonal';
 
@@ -33,7 +35,6 @@ interface Props {
     initialStation: string | null;
 }
 
-const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export default function ExplorerMode({ map, ready, darkPreset, layers, userLat, userLng, onRequestLocation, initialStation }: Props) {
     const router = useRouter();
@@ -60,7 +61,7 @@ export default function ExplorerMode({ map, ready, darkPreset, layers, userLat, 
     // Load all stations (client cache first, then server)
     useEffect(() => {
         let cancelled = false;
-        transmilenioApi.getAllEstaciones(attempt > 0)
+        getStationCatalog(attempt > 0)
             .then((data) => {
                 if (cancelled) return;
                 setStations(data);
@@ -100,14 +101,7 @@ export default function ExplorerMode({ map, ready, darkPreset, layers, userLat, 
         );
     }, [filtered, userLat, userLng]);
 
-    const results = useMemo(() => {
-        const q = normalize(query.trim());
-        if (q.length < 2) return [];
-        return stations
-            .filter((s) => normalize(s.nombre).includes(q) || s.codigo.toLowerCase().includes(q))
-            .sort((a, b) => (a.sistema === 'TransMilenio' ? 0 : 1) - (b.sistema === 'TransMilenio' ? 0 : 1))
-            .slice(0, 12);
-    }, [stations, query]);
+    const results = useMemo(() => matchStops(stations, query, 12), [stations, query]);
 
     useStationsLayer(map, ready, filtered, nearIds, darkPreset, selected?.id ?? null, openStation);
     const pointsStatus = usePointsLayer(map, ready, layers, darkPreset);
@@ -129,23 +123,8 @@ export default function ExplorerMode({ map, ready, darkPreset, layers, userLat, 
         openStation(best);
     };
 
-    const openRoute = (r: RouteSearchResult) => {
-        const params = new URLSearchParams({ id: r.id, nombre: r.nombre, codigo: r.codigo });
-        router.push(`/mapa?${params.toString()}`);
-    };
-
-    const viewMany = (list: RouteSearchResult[]) => {
-        const stored: StoredMultiRoute[] = list.map((r, i) => ({
-            id: r.id,
-            codigo: r.codigo,
-            nombre: r.nombre,
-            tipoServicio: r.tipoServicio,
-            color: ROUTE_COLORS[i % ROUTE_COLORS.length],
-            originalColor: r.color,
-        }));
-        sessionStorage.setItem('multiRoutes', JSON.stringify(stored));
-        router.push('/mapa?multi=true');
-    };
+    const openRoute = (route: RouteSearchResult) => router.push(routeMapHref(route));
+    const viewMany = (list: RouteSearchResult[]) => router.push(comparisonHref(list.map(toCompare)));
 
     const loadingPoints = pointsStatus.recarga === 'loading' || pointsStatus.personalizacion === 'loading';
 
@@ -180,7 +159,7 @@ export default function ExplorerMode({ map, ready, darkPreset, layers, userLat, 
                                         onFocus={() => setSnap(1)}
                                         onChange={(e) => setQuery(e.target.value)}
                                         placeholder="Buscar estación o paradero"
-                                        className="w-full h-12 pl-10 pr-10 rounded-full bg-secondary text-15 placeholder:text-muted-foreground border border-transparent focus:border-ring focus:outline-none"
+                                        className="w-full h-12 pl-10 pr-10 rounded-full bg-secondary text-16 placeholder:text-muted-foreground border border-transparent focus:border-ring focus:outline-none"
                                     />
                                     {query && (
                                         <button

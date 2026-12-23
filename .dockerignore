@@ -1,0 +1,17 @@
+# Keys never go into the image: they're given when it starts
+.env*
+.git
+.github
+.data
+.next
+node_modules
+docs
+e2e
+playwright.config.ts
+playwright-report
+test-results
+*.mp4
+*.md
+.claude
+.playwright-mcp
+*.tsbuildinfo

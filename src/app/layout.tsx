@@ -5,7 +5,10 @@ import BottomNav from '@/components/layout/BottomNav';
 import SideRail from '@/components/layout/SideRail';
 import ThemeSync, { themeBootScript } from '@/components/layout/ThemeSync';
 import { ToastProvider } from '@/components/ui/Toast';
-import ServiceWorkerRegistration from '@/components/pwa/ServiceWorkerRegistration';
+import AppUpdates from '@/components/pwa/AppUpdates';
+import KeepRoutes from '@/components/pwa/KeepRoutes';
+import OfflineNotice from '@/components/pwa/OfflineNotice';
+import { installBootScript } from '@/hooks/useInstall';
 
 const barlow = Barlow({
   subsets: ['latin'],
@@ -22,17 +25,18 @@ const barlowCondensed = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
-  title: 'TransMi — Rutas de Bogotá',
+  title: { default: 'TransMi — Rutas de Bogotá', template: '%s · TransMi' },
   description: 'Planea tus viajes, mira los buses en vivo y pregúntale al asistente sobre el sistema de transporte de Bogotá',
   keywords: ['TransMilenio', 'Bogotá', 'transporte público', 'rutas', 'SITP', 'buses', 'planeador'],
   manifest: '/manifest.json',
   icons: {
-    icon: '/icon-512.png',
-    apple: '/icon-512.png',
+    icon: { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+    apple: '/apple-touch-icon.png',
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    // "black-translucent" always writes the time and battery in white, unreadable on the light theme
+    statusBarStyle: 'default',
     title: 'TransMi',
   },
 };
@@ -40,8 +44,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#ffffff' },
@@ -53,10 +55,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es-CO" className={`${barlow.variable} ${barlowCondensed.variable}`} suppressHydrationWarning>
       <head>
+        {/* One each: they come from client files, so here they're references and can't be joined */}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: installBootScript }} />
       </head>
       <body className="font-sans antialiased">
-        <ServiceWorkerRegistration />
         <ThemeSync />
         <ToastProvider>
           <SideRail />
@@ -64,6 +67,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </div>
           <BottomNav />
+          <OfflineNotice />
+          <AppUpdates />
+          <KeepRoutes />
         </ToastProvider>
       </body>
     </html>

@@ -6,17 +6,16 @@ import { useRouter } from 'next/navigation';
 import { Briefcase, CreditCard, House, MapPin, Navigation } from 'lucide-react';
 import { useAppStore, useHydrated } from '@/stores/app';
 import { useLiveData } from '@/hooks/useLiveData';
-import { useClock } from '@/components/plan/useClock';
+import { useClock } from '@/hooks/useClock';
 import { useFare } from '@/hooks/useFare';
 import { estimateBalance } from '@/lib/balance';
-import { stopLabel } from '@/components/plan/utils';
+import { leavesIn, stopLabel } from '@/components/plan/utils';
 import RouteBadge from '@/components/transit/RouteBadge';
-import { leaveInMinutes, suggestRoutine } from '@/lib/routine';
+import { arrivalEstimate, leaveInMinutes, suggestRoutine } from '@/lib/routine';
 import { nextArrivalFor } from '@/lib/direction';
-import { addMinutes, formatTime } from '@/lib/schedule';
+import { atClock, bogotaClock } from '@/lib/schedule';
 import { planHref } from './PlannerHero';
 import type { ArrivalsResponse, PlanPlace, PlanResponse } from '@/types/transit';
-import type { StationMapEntry } from '@/types/station';
 
 interface Props {
     here: { lat: number; lng: number } | null;
@@ -67,17 +66,16 @@ export default function RoutineCard({ here }: Props) {
     const walkBefore = itinerary ? itinerary.legs.slice(0, Math.max(0, firstRideIndex)).reduce((s, l) => s + l.durationMin, 0) : 0;
 
     // Live arrivals at the boarding stop, for the line we need
-    const { data: nearby } = useLiveData<{ stations: (StationMapEntry & { distanceM: number })[] }>(
-        firstRide ? `/api/stations/nearby?lat=${firstRide.from.lat.toFixed(5)}&lng=${firstRide.from.lng.toFixed(5)}&limit=1` : null,
-    );
-    const boardingStop = nearby?.stations?.[0] && nearby.stations[0].distanceM < 250 ? nearby.stations[0] : null;
-    const { data: arrivals } = useLiveData<ArrivalsResponse>(boardingStop ? `/api/llegadas?paradero=${encodeURIComponent(boardingStop.codigo)}` : null, 30000);
+    const { data: arrivals } = useLiveData<ArrivalsResponse>(firstRide?.from.code ? `/api/llegadas?paradero=${encodeURIComponent(firstRide.from.code)}` : null, 30000, { live: true });
     // Same route code can run both ways (e.g. 8 → Terminal / 8 → Guatoque): match the direction too
     const nextBus = useMemo(() => {
         const line = firstRide?.line;
-        if (!line || !arrivals) return null;
-        return nextArrivalFor(arrivals.arrivals, line.code, line.longName || line.name);
-    }, [firstRide, arrivals]);
+        const next = line && arrivals ? nextArrivalFor(arrivals.arrivals, line.code, line.longName || line.name, stopLabel(firstRide.from.name).station) : null;
+        if (!next) return null;
+        // The one that will be gone by the time the rider walks there isn't theirs
+        const tooSoon = next.minutes! < walkBefore - 1 && next.following !== undefined;
+        return { minutes: tooSoon ? next.following! : next.minutes! };
+    }, [firstRide, arrivals, walkBefore]);
 
     // Known (or estimated) balance below one fare: say so before the rider walks to the station
     const balance = useMemo(() => estimateBalance(lastBalance, trips, fare), [lastBalance, trips, fare]);
@@ -86,9 +84,14 @@ export default function RoutineCard({ here }: Props) {
     if (!suggestion) return null;
 
     const Icon = suggestion.reason === 'home' ? House : suggestion.reason === 'work' ? Briefcase : MapPin;
-    const leaveIn = nextBus ? leaveInMinutes(nextBus.minutes!, walkBefore) : null;
-    const departAt = now ? addMinutes(new Date(now), Math.max(0, leaveIn ?? 0)) : null;
-    const arriveAt = departAt && itinerary ? addMinutes(departAt, itinerary.durationMin) : null;
+    // Can't reach the next bus walking: don't say "Sal ya", give the trip length instead
+    const liveLeave = nextBus ? leaveInMinutes(nextBus.minutes, walkBefore) : null;
+    const missed = liveLeave !== null && liveLeave < -1;
+    // Without live arrivals the planner's own departure still says when to go
+    const leaveIn = liveLeave ?? (itinerary ? leavesIn(itinerary, now) : null);
+    const arrivesAt = itinerary && now
+        ? arrivalEstimate(itinerary, now, nextBus && !missed ? { minutes: nextBus.minutes, walkMin: walkBefore } : null)
+        : null;
 
     const start = () => {
         if (!itinerary || !from) return;
@@ -97,11 +100,10 @@ export default function RoutineCard({ here }: Props) {
         router.push('/viaje');
     };
 
-    // Can't reach that bus walking: don't say "Sal ya", give the trip length instead
-    const missed = leaveIn !== null && leaveIn < -1;
     let headline = '';
     if (!itinerary) headline = loading || !from ? '' : 'Sin rutas ahora';
-    else if (leaveIn === null || missed) headline = `Viaje de ${itinerary.durationMin} min`;
+    else if (leaveIn === null || leaveIn < -1) headline = `Viaje de ${itinerary.durationMin} min`;
+    else if (leaveIn > 90) headline = `Sal ${atClock(bogotaClock(itinerary.departsAt!))}`;
     else if (leaveIn > 1) headline = `Sal en ${leaveIn} min`;
     else headline = 'Sal ya';
 
@@ -131,7 +133,7 @@ export default function RoutineCard({ here }: Props) {
                         ) : (
                             <>Camina hasta {suggestion.place.name}.</>
                         )}
-                        {arriveAt && <> Llegas a las <b>{formatTime(arriveAt)}</b>.</>}
+                        {arrivesAt && <> Llegas <b>{atClock(bogotaClock(arrivesAt))}</b>.</>}
                     </p>
                     {missed && nextBus && firstRide?.line && (
                         <p className="mt-1 text-13 text-muted-foreground">

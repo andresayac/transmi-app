@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, CreditCard, IdCard, Layers, Library, LocateFixed, Moon, Sun, SunMoon, X } from 'lucide-react';
 import { useAppStore, useHydrated } from '@/stores/app';
+import { comparisonHref, toCompare } from '@/stores/compare';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { useToast } from '@/components/ui/Toast';
-import { isDarkPreset, lightPresetFor, MapLightPref, setMapLight } from '@/lib/mapbox';
+import { isDarkPreset, lightPresetFor, MapLightPref } from '@/lib/mapbox';
 import { BOGOTA_CENTER } from '@/utils/constants';
 import { useMapInstance } from '@/components/mapa/useMapInstance';
 import { useUserDot } from '@/components/mapa/useUserDot';
@@ -56,12 +57,10 @@ function MapScreen() {
 
     const mapLight = useAppStore((s) => s.settings.mapLight);
     const updateSettings = useAppStore((s) => s.updateSettings);
-    const { containerRef, map, ready } = useMapInstance({ center: initialCenter, zoom: initialZoom, light: mapLight });
+
+    const { containerRef, map, ready } = useMapInstance({ center: initialCenter, zoom: initialZoom, light: mapLight, underPanel: true });
     const darkPreset = useMemo(() => isDarkPreset(lightPresetFor(mapLight)), [mapLight]);
 
-    useEffect(() => {
-        if (map && ready) setMapLight(map, mapLight);
-    }, [map, ready, mapLight]);
 
     const geo = useGeolocation({ watch: true });
     useUserDot(map, geo.latitude, geo.longitude);
@@ -118,8 +117,8 @@ function MapScreen() {
 
     return (
         <div className="fixed inset-0 z-30 overflow-hidden bg-background lg:left-[var(--rail)]">
-            {/* Inline position: mapbox-gl.css (unlayered) sets .mapboxgl-map { position: relative }, which beats Tailwind's layered `absolute` */}
-            <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} aria-label="Mapa" />
+            {/* Inline position: the map libraries' CSS sets position: relative on it */}
+            <div ref={containerRef} className="credits-below-back" style={{ position: 'absolute', inset: 0 }} aria-label="Mapa" />
 
             {!ready && (
                 <div className="absolute inset-0 z-10 flex items-center justify-center bg-background" aria-hidden>
@@ -223,9 +222,8 @@ function MapScreen() {
                 <CatalogPanel
                     onClose={() => setCatalogOpen(false)}
                     onSelectRoutes={(routes) => {
-                        sessionStorage.setItem('multiRoutes', JSON.stringify(routes));
                         setCatalogOpen(false);
-                        router.push(`/mapa?multi=true&t=${routes.map((r) => r.id).join('-')}`);
+                        router.push(comparisonHref(routes.map(toCompare)));
                     }}
                 />
             )}

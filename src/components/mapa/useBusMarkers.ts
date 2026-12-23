@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { Map as MapboxMap, Marker, Popup } from 'mapbox-gl';
 import type { LiveBus } from '@/types/transit';
-import { loadMapbox } from '@/lib/mapbox';
+import { loadMapLibrary } from '@/lib/mapbox';
 import { busPopupContent, createBusElement, paintBusElement } from './mapDom';
 
 export interface BusGroup {
@@ -54,7 +54,7 @@ export function useBusMarkers(map: MapboxMap | null, groups: BusGroup[]) {
         let cancelled = false;
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        loadMapbox().then((mapboxgl) => {
+        loadMapLibrary().then((library) => {
             if (cancelled) return;
             const seen = new Set<string>();
             const now = performance.now();
@@ -76,10 +76,10 @@ export function useBusMarkers(map: MapboxMap | null, groups: BusGroup[]) {
                     }
                     const parts = createBusElement(group.color);
                     paintBusElement(parts, bus, group.color, group.routeCode);
-                    const popup = new mapboxgl.Popup({ offset: 18, maxWidth: '260px', closeButton: false }).setDOMContent(
+                    const popup = new library.Popup({ offset: 18, maxWidth: '260px', closeButton: false }).setDOMContent(
                         busPopupContent(bus, group.color, group.routeCode),
                     );
-                    const marker = new mapboxgl.Marker({ element: parts.root, anchor: 'center' }).setLngLat(target).setPopup(popup).addTo(map);
+                    const marker = new library.Marker({ element: parts.root, anchor: 'center' }).setLngLat(target).setPopup(popup).addTo(map);
                     parts.root.addEventListener('keydown', (ev) => {
                         if (ev.key === 'Enter' || ev.key === ' ') marker.togglePopup();
                     });

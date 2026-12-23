@@ -102,16 +102,32 @@ export function advance(prev: TrackState, p: LatLng, model: TripModel, key: stri
     return { key, legIndex, legProgressM, stopProgress, offsetM: best.offset, arrived: prev.arrived };
 }
 
-/** Minutes left: the unfinished part of the current leg plus every later leg. */
-export function remainingMinutes(model: TripModel, track: TrackState): number {
+/** Less than this along a ride: still at the stop, the bus hasn't left */
+const AT_STOP_M = 150;
+/** A planned bus further ahead than this belongs to a trip started at another time */
+const MAX_WAIT_MS = 90 * 60000;
+
+/**
+ * Minutes left: the unfinished part of the current leg, every later leg, and
+ * the waits at the stops. The planned bus is waited for until it leaves; once
+ * its time has passed, the next one is assumed to take what the plan waited.
+ * Pass `now` (epoch ms) as 0 to leave waits out, as the simulation does.
+ */
+export function remainingMinutes(model: TripModel, track: TrackState, now: number): number {
     if (track.arrived) return 0;
-    let total = 0;
-    model.legs.forEach((lm, i) => {
+    let clock = now;
+    model.legs.forEach(({ leg, length }, i) => {
         if (i < track.legIndex) return;
-        if (i === track.legIndex) total += lm.leg.durationMin * (1 - Math.min(1, track.legProgressM / lm.length));
-        else total += lm.leg.durationMin;
+        const current = i === track.legIndex;
+        const left = current ? 1 - Math.min(1, track.legProgressM / length) : 1;
+        if (now && leg.mode === 'TRANSIT' && (!current || track.legProgressM < AT_STOP_M)) {
+            const ahead = (leg.startsAt ?? 0) - clock;
+            if (ahead > 0 && ahead < MAX_WAIT_MS) clock += ahead;
+            else if (!current) clock += (leg.waitMin ?? 0) * 60000;
+        }
+        clock += leg.durationMin * left * 60000;
     });
-    return Math.max(0, Math.round(total));
+    return Math.max(0, Math.round((clock - now) / 60000));
 }
 
 /** Meters left on the current leg. */

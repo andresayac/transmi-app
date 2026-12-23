@@ -16,6 +16,15 @@ export function haversine(a: LatLng, b: LatLng): number {
     return 2 * R * Math.asin(Math.sqrt(s));
 }
 
+/** The same spot, give or take ~30 m: addresses and pins never match exactly. */
+export const sameSpot = (a: LatLng, b: LatLng) => Math.abs(a.lat - b.lat) < 0.0003 && Math.abs(a.lng - b.lng) < 0.0003;
+
+/** Compass heading from one point to another, in degrees (0 = north, 90 = east). */
+export function bearing(a: LatLng, b: LatLng): number {
+    const east = (b.lng - a.lng) * Math.cos(toRad((a.lat + b.lat) / 2));
+    return (Math.atan2(east, b.lat - a.lat) * 180 / Math.PI + 360) % 360;
+}
+
 /** Parse the API's "lat,lng" coordinate strings. */
 export function parseCoord(coord?: string | null): LatLng | null {
     if (!coord) return null;
@@ -125,11 +134,6 @@ export function fitToBox(coords: LngLat[], width: number, height: number, pad = 
     const offX = pad.left + (innerW - spanX * scale) / 2;
     const offY = pad.top + (innerH - spanY * scale) / 2;
     return ([x, y]) => [offX + (x - minX) * k * scale, offY + (maxY - y) * scale];
-}
-
-/** Linear interpolation between two coordinates. */
-export function lerpLngLat(a: LngLat, b: LngLat, t: number): LngLat {
-    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 
 /**

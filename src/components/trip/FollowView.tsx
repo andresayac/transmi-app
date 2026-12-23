@@ -6,17 +6,16 @@ import { BusFront, Check, Clock, Footprints, ShieldCheck } from 'lucide-react';
 import ItineraryMap from '@/components/plan/ItineraryMap';
 import RouteBadge from '@/components/transit/RouteBadge';
 import SystemStripe from '@/components/brand/SystemStripe';
-import { useClock } from '@/components/plan/useClock';
+import { useClock } from '@/hooks/useClock';
 import { stopLabel } from '@/components/plan/utils';
 import { useLiveData } from '@/hooks/useLiveData';
-import { decodePolyline, toItinerary, type ShareState, type SharedTrip } from '@/lib/tripShare';
+import { decodePolyline, minutesAfter, plannedLegAt, toItinerary, type ShareState, type SharedTrip } from '@/lib/tripShare';
 import { haversine, projectOnPath, type LngLat } from '@/lib/geo';
-import { formatTime } from '@/lib/schedule';
+import { atClock, bogotaClock } from '@/lib/schedule';
+import { TRIP_MAX_MS } from '@/lib/trip';
 import type { LiveBus } from '@/types/transit';
 import { cn } from '@/lib/utils';
 
-/** Links stop being "live" after this long */
-const EXPIRES_MS = 6 * 60 * 60 * 1000;
 /** Without news from the sender's phone for this long, fall back to the plan's timing */
 const STALE_MS = 3 * 60 * 1000;
 
@@ -51,7 +50,7 @@ export default function FollowView({ trip, state = null }: { trip: SharedTrip; s
     const { itinerary, from, to } = useMemo(() => toItinerary(trip), [trip]);
     const legs = trip.legs;
     const lastLeg = legs.length - 1;
-    const expired = !!now && now - trip.sh * 1000 > EXPIRES_MS;
+    const expired = !!now && now - trip.sh * 1000 > TRIP_MAX_MS;
     const ended = !!state?.ended;
     const stale = !!state && !ended && !!now && now - state.at > STALE_MS;
 
@@ -63,7 +62,7 @@ export default function FollowView({ trip, state = null }: { trip: SharedTrip; s
 
     const leg0 = legs[baseLeg];
     const busLeg = leg0?.m === 'T' && busLabel && !ended && !expired ? leg0 : null;
-    const { data, updatedAt } = useLiveData<{ buses: LiveBus[] }>(busLeg ? `/api/live?ruta=${encodeURIComponent(busLeg.c || '')}` : null, 10000);
+    const { data, error, updatedAt } = useLiveData<{ buses: LiveBus[] }>(busLeg ? `/api/live?ruta=${encodeURIComponent(busLeg.c || '')}` : null, 10000, { live: true });
     const bus = busLeg ? data?.buses.find((b) => b.label === busLabel) || null : null;
 
     // When that bus reached the sender's stop; keyed by leg and bus, so a transfer starts over
@@ -75,17 +74,6 @@ export default function FollowView({ trip, state = null }: { trip: SharedTrip; s
     const alightedAt = alighted && alighted.key === busKey ? alighted.at : null;
     if (busKey && now && progress && onRoute && progress.fraction > 0.97 && alightedAt === null) setAlighted({ key: busKey, at: now });
 
-    const restAfter = (i: number) => legs.slice(i + 1).reduce((s, l) => s + l.d, 0);
-    /** Walk the plan forward in time from `start`, beginning at leg `first` */
-    const legAt = (first: number, start: number) => {
-        let t = start;
-        for (let i = first; i < legs.length; i++) {
-            t += legs[i].d * 60000;
-            if (t > now) return i;
-        }
-        return lastLeg;
-    };
-
     let etaMs = plannedEta;
     let mode: 'live' | 'estimate' | 'ended' = 'estimate';
     let currentLeg = baseLeg;
@@ -95,13 +83,13 @@ export default function FollowView({ trip, state = null }: { trip: SharedTrip; s
         etaMs = state!.at;
     } else if (alightedAt !== null) {
         // Off the bus: the rest follows the plan until the phone reports the next leg
-        etaMs = alightedAt + restAfter(baseLeg) * 60000;
-        currentLeg = baseLeg < lastLeg ? legAt(baseLeg + 1, alightedAt) : baseLeg;
+        etaMs = alightedAt + minutesAfter(legs, baseLeg) * 60000;
+        currentLeg = baseLeg < lastLeg ? plannedLegAt(legs, baseLeg + 1, alightedAt, now) : baseLeg;
     } else if (busLeg && progress && onRoute) {
-        etaMs = now + ((1 - progress.fraction) * busLeg.d + restAfter(baseLeg)) * 60000;
+        etaMs = now + ((1 - progress.fraction) * busLeg.d + minutesAfter(legs, baseLeg)) * 60000;
         mode = 'live';
     } else if (!state || stale) {
-        currentLeg = legAt(baseLeg, legStart);
+        currentLeg = plannedLegAt(legs, baseLeg, legStart, now);
     }
 
     const minutesLeft = Math.max(0, Math.round((etaMs - now) / 60000));
@@ -135,7 +123,7 @@ export default function FollowView({ trip, state = null }: { trip: SharedTrip; s
 
                     {mode === 'ended' ? (
                         <p className="mt-3 rounded-2xl bg-secondary p-4 text-15">
-                            {arrived ? 'Llegó a las ' : 'Terminó el viaje a las '}<b>{formatTime(new Date(etaMs))}</b>.
+                            {arrived ? 'Llegó ' : 'Terminó el viaje '}<b>{atClock(bogotaClock(etaMs))}</b>.
                         </p>
                     ) : expired ? (
                         <p className="mt-3 rounded-2xl bg-secondary p-4 text-14">
@@ -145,8 +133,8 @@ export default function FollowView({ trip, state = null }: { trip: SharedTrip; s
                         <>
                             <div className="mt-4 flex items-end justify-between gap-3">
                                 <div>
-                                    <p className="text-13 text-muted-foreground">{arrivedProbably ? 'Debería haber llegado a las' : 'Llega aprox. a las'}</p>
-                                    <p className="font-signage tabular text-40 font-bold leading-none">{formatTime(new Date(etaMs))}</p>
+                                    <p className="text-13 text-muted-foreground">{arrivedProbably ? 'Ya debería haber llegado' : 'Llegada aproximada'}</p>
+                                    <p className="font-signage tabular text-40 font-bold leading-none">{bogotaClock(etaMs)}</p>
                                 </div>
                                 {!arrivedProbably && (
                                     <p className="font-signage tabular text-30 font-bold leading-none pb-1">
@@ -174,8 +162,8 @@ export default function FollowView({ trip, state = null }: { trip: SharedTrip; s
                                         <Footprints className="w-5 h-5" /> Caminando hacia {currentLeg === lastLeg ? 'su destino' : name(leg?.t[0] || '')}
                                     </p>
                                 )}
-                                {busLeg && !bus && data && alightedAt === null && (
-                                    <p className="mt-2 text-12 text-muted-foreground">El bus {busLabel} no está reportando posición ahora: mostramos la hora estimada.</p>
+                                {busLeg && !bus && (data || error) && alightedAt === null && (
+                                    <p className="mt-2 text-12 text-muted-foreground">Ahora no tenemos la posición del bus {busLabel}: mostramos la hora estimada.</p>
                                 )}
                                 {stale && (
                                     <p className="mt-2 text-12 text-muted-foreground">
@@ -207,8 +195,8 @@ export default function FollowView({ trip, state = null }: { trip: SharedTrip; s
                     <p className="mt-5 flex items-start gap-1.5 text-12 text-muted-foreground">
                         <ShieldCheck className="w-3.5 h-3.5 mt-px shrink-0" />
                         {state
-                            ? `Seguimos el bus con los datos en vivo de TransMilenio. El celular de ${trip.by || 'quien comparte'} solo nos dice en qué bus va, nunca su ubicación. Compartido a las ${formatTime(new Date(trip.sh * 1000))}.`
-                            : `Seguimos el bus con los datos en vivo de TransMilenio, no el celular de ${trip.by || 'quien comparte'}. Compartido a las ${formatTime(new Date(trip.sh * 1000))}.`}
+                            ? `Seguimos el bus con los datos en vivo de TransMilenio. El celular de ${trip.by || 'quien comparte'} solo nos dice en qué bus va, nunca su ubicación. Compartido ${atClock(bogotaClock(trip.sh * 1000))}.`
+                            : `Seguimos el bus con los datos en vivo de TransMilenio, no el celular de ${trip.by || 'quien comparte'}. Compartido ${atClock(bogotaClock(trip.sh * 1000))}.`}
                     </p>
 
                     <Link href="/" className="mt-5 flex items-center justify-center gap-2 h-12 rounded-full border border-border text-15 font-semibold hover:bg-accent">

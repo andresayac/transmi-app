@@ -62,13 +62,6 @@ export function visibleOnMap(hex: string, darkMap: boolean): string {
     return hex;
 }
 
-/** Hex color with alpha (0–1). */
-export function withAlpha(hex: string, alpha: number): string {
-    const rgb = hexToRgb(hex);
-    if (!rgb) return hex;
-    return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
-}
-
 /**
  * Infer the troncal color from a route code like "B23" or "K10" when the API
  * doesn't give one. Zonal routes (numeric or with dashes) get the SITP blue.

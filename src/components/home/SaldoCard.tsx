@@ -3,23 +3,18 @@
 import { useMemo, useState } from 'react';
 import { CreditCard, Loader2, MapPin, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { transmilenioApi } from '@/services/transmilenio';
+import { whyFailed } from '@/lib/api';
+import { getCardBalance } from '@/services/transmilenio';
 import { useLiveData } from '@/hooks/useLiveData';
 import { useFare } from '@/hooks/useFare';
-import { useClock } from '@/components/plan/useClock';
+import { useClock } from '@/hooks/useClock';
 import { useAppStore, useHydrated } from '@/stores/app';
 import { estimateBalance, titleCase, tripsLeft, type BalanceEstimate } from '@/lib/balance';
 import { bogotaNow, formatTime, openingState } from '@/lib/schedule';
 import { formatDistance } from '@/lib/geo';
-import type { ServicePoint } from '@/types/transit';
+import type { CardBalance, ServicePoint } from '@/types/transit';
 import { cn } from '@/lib/utils';
 
-interface SaldoEntry {
-    numero_tarjeta: string;
-    saldo_tarjeta: string;
-    tipo: string;
-    ultima_transaccion: string;
-}
 
 const cop = (value: number) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(value);
 
@@ -40,6 +35,17 @@ function coverageText(estimate: BalanceEstimate, trips: number): string {
     if (!estimate.tripsSince) return coverage.charAt(0).toUpperCase() + coverage.slice(1) + '.';
     const n = estimate.tripsSince;
     return `Tras ${n === 1 ? 'un viaje' : `${n} viajes`} desde la consulta quedarían unos ${cop(estimate.value)}: ${coverage}.`;
+}
+
+/** The first point (nearest first) open right now, and until when. */
+function firstOpen(points: ServicePoint[] | undefined, clock: number) {
+    if (!points?.length || !clock) return null;
+    const now = bogotaNow(new Date(clock));
+    for (const point of points) {
+        const state = openingState(point.hours, now);
+        if (state.open) return { point, closesAt: state.closesAt! };
+    }
+    return null;
 }
 
 /** Minutes after midnight (may pass 24 h) → "9:00 pm". */
@@ -63,7 +69,7 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState('');
     const [loading, setLoading] = useState(false);
-    const [entry, setEntry] = useState<SaldoEntry | null>(null);
+    const [entry, setEntry] = useState<CardBalance | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     const number = editing ? draft : cardNumber;
@@ -76,15 +82,16 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
         setLoading(true);
         setError(null);
         try {
-            const data = await transmilenioApi.consultarSaldo(num);
-            const first: SaldoEntry | undefined = Array.isArray(data) ? data[0] : data;
-            const value = parseInt(first?.saldo_tarjeta || '');
-            if (!first || Number.isNaN(value)) throw new Error('sin saldo');
-            setEntry(first);
-            setCard(num, value);
-            setEditing(false);
-        } catch {
-            setError('No encontramos esa tarjeta. Revisa el número impreso al respaldo.');
+            const card = await getCardBalance(num);
+            if (!card) {
+                setError('No encontramos esa tarjeta. Revisa el número impreso al respaldo.');
+            } else {
+                setEntry(card);
+                setCard(num, card.value);
+                setEditing(false);
+            }
+        } catch (err) {
+            setError(whyFailed(err, 'consultar el saldo'));
         }
         setLoading(false);
     };
@@ -100,16 +107,7 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
     const { data: nearby } = useLiveData<{ points: ServicePoint[] }>(
         low && near ? `/api/puntos?tipo=recarga&lat=${near.lat.toFixed(3)}&lng=${near.lng.toFixed(3)}&limit=10` : null,
     );
-    const clock = useClock();
-    const openPoint = useMemo(() => {
-        if (!nearby?.points?.length || !clock) return null;
-        const now = bogotaNow(new Date(clock));
-        for (const point of nearby.points) {
-            const state = openingState(point.hours, now);
-            if (state.open) return { point, closesAt: state.closesAt! };
-        }
-        return null;
-    }, [nearby, clock]);
+    const openPoint = firstOpen(nearby?.points, useClock());
 
     return (
         <section aria-label="Saldo TuLlave" className="relative overflow-hidden rounded-2xl bg-[#0a0a0a] text-white p-5 ring-1 ring-white/10">
@@ -131,7 +129,7 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
             {estimate && !showForm && (
                 <p className={cn('mt-2 text-14 leading-snug', low ? 'text-[#FCBD1B]' : 'text-white/75')}>
                     {coverageText(estimate, trips ?? 0)}{' '}
-                    <span className="text-white/45">Pasaje {cop(fare)}</span>
+                    <span className="text-white/60">Pasaje {cop(fare)}</span>
                 </p>
             )}
 
@@ -148,7 +146,7 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
                         placeholder="Número de tarjeta"
                         value={draft}
                         onChange={(e) => setDraft(e.target.value.replace(/\D/g, '').slice(0, 20))}
-                        className="flex-1 min-w-0 h-11 rounded-xl bg-white/10 px-3.5 text-16 tabular placeholder:text-white/40 outline-none focus:ring-2 focus:ring-white/40"
+                        className="flex-1 min-w-0 h-11 rounded-xl bg-white/10 px-3.5 text-16 tabular placeholder:text-white/60 outline-none focus:ring-2 focus:ring-white/40"
                     />
                     <button
                         type="submit"
@@ -162,7 +160,7 @@ export default function SaldoCard({ here }: { here?: { lat: number; lng: number 
                 <div className="mt-4 flex items-center justify-between gap-3">
                     <div className="text-13 text-white/55 tabular">
                         •••• {number.slice(-4)}
-                        {entry?.ultima_transaccion && <> · último uso {relative(entry.ultima_transaccion)}</>}
+                        {entry?.lastTransaction && <> · último uso {relative(entry.lastTransaction)}</>}
                         {!entry && lastBalance && <> · consultado {relative(lastBalance.at)}</>}
                     </div>
                     <div className="flex items-center gap-1">

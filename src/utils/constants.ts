@@ -1,7 +1,6 @@
 export const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
 
 export const BOGOTA_CENTER: [number, number] = [-74.1, 4.65];
-export const DEFAULT_ZOOM = 12;
 
 export const ROUTE_COLORS = [
     '#ef4444', // red
@@ -18,28 +17,3 @@ export const ROUTE_COLORS = [
     '#6366f1', // indigo
 ];
 
-export const ROUTE_TYPE_ICONS: Record<string, string> = {
-    'Troncal': '🚊',
-    'Troncales': '🚊',
-    'Alimentadoras': '🚐',
-    'Alimentador': '🚐',
-    'Urbanas': '🚌',
-    'Urbana': '🚌',
-    'TransMiZonal': '🚌',
-    'TransMiCable': '🚡',
-    'TransMilenio': '🚊',
-};
-
-export const BUS_IMAGES: Record<string, string> = {
-    'Troncales': 'point_transmi.png',
-    'TransMilenio': 'point_transmi.png',
-    'Alimentadoras': 'point_alimentador.png',
-    'Alimentador': 'point_alimentador.png',
-    'Urbanas': 'point_sitp.png',
-    'Urbana': 'point_sitp.png',
-    'TransMiZonal': 'point_sitp.png',
-};
-
-export const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
-export const BUS_CACHE_TTL = 10 * 1000; // 10 seconds
-export const BUS_POLL_INTERVAL = 6000; // 6 seconds

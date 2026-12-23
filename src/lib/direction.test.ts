@@ -34,6 +34,11 @@ describe('nextArrivalFor', () => {
         expect(nextArrivalFor(board, '8', 'Calle 72')).toMatchObject({ destination: 'Guatoque', minutes: 0 });
     });
 
+    it("isn't the bus that ends where the rider waits", () => {
+        expect(nextArrivalFor(board, 'B13', 'Portal Tunal', 'Portal Norte')).toBeNull();
+        expect(nextArrivalFor(board, 'B13', 'Portal Norte', 'Calle 72')).toMatchObject({ minutes: 3 });
+    });
+
     it('returns null when the route is not on the board', () => {
         expect(nextArrivalFor(board, 'K23', 'Portal Eldorado')).toBeNull();
     });

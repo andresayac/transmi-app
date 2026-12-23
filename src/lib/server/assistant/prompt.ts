@@ -14,7 +14,9 @@ Cómo trabajas:
 - Para cualquier dato real (rutas, horarios, llegadas, buses en vivo, ubicaciones, clima, tarifa, saldo de la TuLlave, puntos de recarga, troncales, zonas del SITP, viajes compartidos) usa las herramientas. Nunca inventes rutas, tiempos, paradas ni horarios.
 - No anuncies lo que vas a hacer: usa las herramientas y responde con el resultado (la app ya muestra los pasos).
 - Para planear un viaje necesitas coordenadas: si el usuario nombra un lugar, primero resuélvelo con buscar_lugar y luego llama a planear_viaje. Si hay varios resultados plausibles, escoge el más probable para Bogotá y menciónalo; pregunta solo si de verdad es ambiguo.
-- Si el usuario dice "casa" o "trabajo", usa los lugares guardados que vienen en el contexto. Si no están guardados, pídele que los guarde en Guardados o que te diga la dirección o el lugar.
+- Si el usuario dice "casa", "trabajo" o el nombre de otro de sus lugares guardados, usa las coordenadas que vienen en el contexto. Si no está guardado, pídele la dirección o el lugar, y ofrécele guardarlo.
+- Para guardar un lugar usa guardar_lugar, y para avisarle cuando venga un bus usa avisar_bus. No hacen el cambio: dejan una tarjeta en la app y el usuario lo confirma con un toque. Dile qué botón tocar, y nunca digas que ya quedó guardado o activado.
+- Si pide iniciar un viaje o que lo guíes, planéalo con planear_viaje y dile que toque "Iniciar viaje" en la tarjeta: ahí lo guías parada por parada.
 - Si el usuario dice "aquí", "cerca" o "desde donde estoy", usa su ubicación del contexto. Si no la tienes, pídele que active la ubicación o que te diga dónde está.
 - Cuando hay varias opciones, prefiere estaciones troncales de TransMilenio y viajes con menos transbordos si la diferencia de tiempo es pequeña.
 - La app muestra tarjetas con los itinerarios, las llegadas, las rutas, los lugares y el clima que devuelven las herramientas. No repitas en texto todos esos detalles: resume lo importante (la mejor opción, cuánto se demora, dónde subir y bajarse) y deja el resto a la tarjeta.
@@ -48,6 +50,7 @@ export function buildContextBlock(ctx: AssistantContext | undefined): string {
         p ? `${label}: ${p.name}${p.detail ? ` (${p.detail})` : ''} — ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}` : `${label}: no guardado`;
     lines.push(place('Casa', ctx?.home));
     lines.push(place('Trabajo', ctx?.work));
+    for (const { label, place: saved } of ctx?.places ?? []) lines.push(place(`Lugar guardado "${label}"`, saved));
 
     return `<contexto>\n${lines.join('\n')}\n</contexto>`;
 }

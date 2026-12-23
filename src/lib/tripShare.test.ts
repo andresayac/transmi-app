@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodePolyline, encodePolyline, packTrip, toItinerary, unpackTrip } from './tripShare';
+import { buildSharedTrip, decodePolyline, encodePolyline, minutesAfter, packTrip, plannedLegAt, shareUpdate, toItinerary, unpackTrip } from './tripShare';
 import type { ActiveTrip } from '@/stores/app';
 import type { LngLat } from './geo';
 
@@ -58,15 +58,46 @@ describe('packTrip / unpackTrip', () => {
         const back = unpackTrip(packed)!;
         expect(back.by).toBe('Andrés');
         expect(back.bus).toBe('A10072');
-        expect(back.cur).toBe(1);
         expect(back.to[0]).toBe('Portal Norte');
-        expect(back.legs[1]).toMatchObject({ m: 'T', c: 'B13', n: 'Portal Norte', k: '#80BA27', d: 31 });
+        expect(back.legs[back.cur]).toMatchObject({ m: 'T', c: 'B13', n: 'Portal Norte', k: '#80BA27', d: 31 });
 
         const { itinerary, to } = toItinerary(back);
         expect(to.name).toBe('Portal Norte');
-        expect(itinerary.legs[1].line?.code).toBe('B13');
-        expect(itinerary.legs[1].geometry.length).toBeGreaterThanOrEqual(2);
-        expect(itinerary.durationMin).toBe(40);
+        expect(itinerary.legs[0].line?.code).toBe('B13');
+        expect(itinerary.legs[0].geometry.length).toBeGreaterThanOrEqual(2);
+        expect(itinerary.durationMin).toBe(31);
+        // The map frames what's left of the trip
+        expect(itinerary.bounds).toEqual([[-74.06377, 4.65335], [-74.046, 4.757]]);
+    });
+
+    it.each([0, 1])('never says where the trip started, shared on leg %i', (currentLeg) => {
+        const shared = buildSharedTrip(trip, { currentLeg, etaMs: Date.parse('2026-10-31T23:48:00Z') });
+        const text = JSON.stringify(shared);
+        for (const origin of ['Mi ubicación', '4.6486', '74.0628']) expect(text).not.toContain(origin);
+        // The walk's line starts at the door: nothing of it, encoded or not
+        const points = shared.legs.flatMap((l) => decodePolyline(l.g));
+        expect(points.some(([lng, lat]) => Math.abs(lng + 74.0628) < 1e-4 && Math.abs(lat - 4.6486) < 1e-4)).toBe(false);
+        // The follower still knows the stop it walks to, and the ride after it
+        expect(shared.legs[0]).toMatchObject(currentLeg ? { m: 'T', c: 'B13' } : { m: 'W', d: 9, t: ['Flores B - 4 ó 6-T', 4.65335, -74.06377] });
+        expect(toItinerary(shared).from.name).toBe('Flores B - 4 ó 6-T');
+    });
+
+    it("reports progress in the link's terms, which starts at the leg it was shared on", () => {
+        const progress = { leg: 3, bus: 'A10072', eta: 1 };
+        expect(shareUpdate({ id: 'x', key: 'k', from: 2 }, progress)).toEqual({ key: 'k', leg: 1, bus: 'A10072', eta: 1 });
+        expect(shareUpdate({ id: 'x', key: 'k' }, progress).leg).toBe(3); // links made before
+        // After reloading the page the trip is followed from its first leg until there's a position
+        expect(shareUpdate({ id: 'x', key: 'k', from: 2 }, { ...progress, leg: 0 }).leg).toBe(0);
+    });
+
+    it('counts the waits at the stops in the rest of the trip', () => {
+        const ride = trip.itinerary.legs[1];
+        const long: ActiveTrip = { ...trip, itinerary: { ...trip.itinerary, legs: [...trip.itinerary.legs, { ...ride, durationMin: 10, waitMin: 6 }] } };
+        const { legs } = buildSharedTrip(long, { currentLeg: 1, etaMs: 0 });
+        expect(legs.map((l) => l.w)).toEqual([undefined, 6]);
+        expect(minutesAfter(legs, 0)).toBe(16);
+        const at = (min: number) => plannedLegAt(legs, 0, 0, min * 60000);
+        expect([at(5), at(30), at(32), at(46), at(500)]).toEqual([0, 0, 1, 1, 1]);
     });
 
     it('rejects links that were cut or tampered with', () => {

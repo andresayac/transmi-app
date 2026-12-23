@@ -49,3 +49,7 @@ next-env.d.ts
 
 # Demo video clips (kept local; the README uses the WebP previews in docs/media)
 /docs/videos/
+
+# Playwright
+/test-results/
+/playwright-report/

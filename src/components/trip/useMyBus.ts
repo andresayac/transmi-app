@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { api } from '@/lib/api';
 import { haversine } from '@/lib/geo';
 import type { LiveBus } from '@/types/transit';
 import { saverInterval, useDataSaver } from '@/lib/dataSaver';
@@ -42,9 +43,8 @@ export function useMyBus(routeCode: string | null, position: { lat: number; lng:
             const here = posRef.current;
             if (!here || document.hidden) return;
             try {
-                const res = await fetch(`/api/live?ruta=${encodeURIComponent(routeCode)}`);
-                if (!res.ok || cancelled) return;
-                const { buses } = (await res.json()) as { buses: LiveBus[] };
+                const { buses } = await api<{ buses: LiveBus[] }>(`/api/live?ruta=${encodeURIComponent(routeCode)}`);
+                if (cancelled) return;
                 const s = state.current;
                 const ranked = buses
                     .map((b) => ({ label: b.label, d: haversine(here, b) }))

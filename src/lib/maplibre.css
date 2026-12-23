@@ -1,0 +1,2 @@
+/* Same layer as mapbox-gl.css (see globals.css), so Tailwind and our own styles win over it */
+@import "../../node_modules/maplibre-gl/dist/maplibre-gl.css" layer(base);

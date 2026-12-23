@@ -2,24 +2,33 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { Map as MapboxMap } from 'mapbox-gl';
-import { createMap, MapLightPref } from '@/lib/mapbox';
+import { createMap, setMapLight, useBasemap, type CreateMapOptions, type MapLightPref } from '@/lib/mapbox';
 
-interface MapInit {
-    center?: [number, number];
-    zoom?: number;
-    light: MapLightPref;
+type MapInit = Omit<CreateMapOptions, 'container'> & { light: MapLightPref };
+
+interface Current {
+    map: MapboxMap | null;
+    ready: boolean;
+    basemap: string;
 }
 
+const NONE: Current = { map: null, ready: false, basemap: '' };
+
 /**
- * Creates the Mapbox map once. During client-side navigation the container can
- * have zero size for a few frames, so we wait (up to ~20 frames) before creating
- * it, and keep it sized with a ResizeObserver.
+ * The map of a screen, following the light the rider chose. During client-side
+ * navigation the container can have zero size for a few frames, so we wait (up
+ * to ~20 frames) before creating it, and keep it sized with a ResizeObserver.
+ * If the basemap has to change, `map` is replaced by a new one on the same spot.
  */
-export function useMapInstance(init: MapInit) {
+export function useMapInstance({ light, ...init }: MapInit) {
     const containerRef = useRef<HTMLDivElement>(null);
-    const initRef = useRef(init);
-    const [map, setMap] = useState<MapboxMap | null>(null);
-    const [ready, setReady] = useState(false);
+    const options = useRef(init);
+    const lightRef = useRef(light);
+    useEffect(() => {
+        lightRef.current = light;
+    }, [light]);
+    const basemap = useBasemap(light);
+    const [current, setCurrent] = useState(NONE);
 
     useEffect(() => {
         const container = containerRef.current;
@@ -32,8 +41,7 @@ export function useMapInstance(init: MapInit) {
         let attempts = 0;
 
         const start = async () => {
-            const { center, zoom, light } = initRef.current;
-            const m = await createMap({ container, center, zoom, light, pitch: 45, bearing: -12 });
+            const m = await createMap({ container, light: lightRef.current, ...options.current });
             if (cancelled) {
                 m.remove();
                 return;
@@ -44,9 +52,9 @@ export function useMapInstance(init: MapInit) {
             m.once('load', () => {
                 if (cancelled) return;
                 m.resize();
-                setReady(true);
+                setCurrent({ map: m, ready: true, basemap });
             });
-            setMap(m);
+            setCurrent({ map: m, ready: false, basemap });
         };
 
         const tryStart = () => {
@@ -62,9 +70,18 @@ export function useMapInstance(init: MapInit) {
             cancelled = true;
             cancelAnimationFrame(raf);
             observer?.disconnect();
-            try { instance?.remove(); } catch { /* already gone */ }
+            if (!instance) return;
+            const { lng, lat } = instance.getCenter();
+            options.current = { ...options.current, center: [lng, lat], zoom: instance.getZoom(), pitch: instance.getPitch(), bearing: instance.getBearing() };
+            try { instance.remove(); } catch { /* already gone */ }
         };
-    }, []);
+    }, [basemap]);
+
+    // The moment the basemap changes there's no map: the old one is being removed, and nobody should draw on it
+    const { map, ready } = current.basemap === basemap ? current : NONE;
+    useEffect(() => {
+        if (map && ready) setMapLight(map, light);
+    }, [map, ready, light]);
 
     return { containerRef, map, ready };
 }

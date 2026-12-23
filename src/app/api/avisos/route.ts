@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { createSchema, createWatch } from '@/lib/server/tripAlerts/store';
-import { vapidKeys } from '@/lib/server/tripAlerts/push';
-import { clientIp, rateLimit } from '@/lib/server/rateLimit';
+import { vapidKeys } from '@/lib/server/push';
+import { rateLimit, tooMany } from '@/lib/server/rateLimit';
 
 export const runtime = 'nodejs';
 
 const noStore = { 'Cache-Control': 'no-store' };
-const allowed = rateLimit('avisos', 10 * 60 * 1000, 30);
+const limit = rateLimit('avisos', 30);
 
 // GET /api/avisos → { publicKey }: what the phone subscribes to push notifications with
 export async function GET() {
@@ -21,7 +21,8 @@ export async function GET() {
 
 // POST /api/avisos { subscription, trip, leg, bus, alarmStops } → { id, key }
 export async function POST(request: Request) {
-    if (!allowed(clientIp(request))) return NextResponse.json({ error: 'Demasiados intentos. Intenta en unos minutos.' }, { status: 429 });
+    const wait = limit(request);
+    if (wait) return tooMany('Hubo muchos intentos seguidos.', wait);
 
     const raw = await request.text();
     if (raw.length > 64 * 1024) return NextResponse.json({ error: 'El viaje es demasiado grande' }, { status: 413 });

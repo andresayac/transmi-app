@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
 import { cacheKey, getCached, putCached, synthesizeStream } from '@/lib/server/tts';
+import { rateLimit, tooMany } from '@/lib/server/rateLimit';
 import { DEFAULT_TTS_VOICE, isKnownVoice, TTS_MAX_CHARS } from '@/lib/voices';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const limit = rateLimit('voz', 150);
 
 const audioHeaders = {
     'Content-Type': 'audio/mpeg',
@@ -26,6 +29,10 @@ export async function GET(request: Request) {
 
     const cached = getCached(key);
     if (cached) return new Response(new Uint8Array(cached), { headers: { ...audioHeaders, 'Content-Length': String(cached.byteLength), 'X-Cache': 'HIT' } });
+
+    // Phrases already spoken don't count; past the limit the phone uses its own voice
+    const wait = limit(request);
+    if (wait) return tooMany('Pediste mucha voz seguida.', wait);
 
     // Wait for the first chunk so failures still get a proper status code
     const iterator = synthesizeStream(text, voice, rate, request.signal)[Symbol.asyncIterator]();

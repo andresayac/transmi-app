@@ -1,4 +1,5 @@
-import type { Itinerary, ItineraryTag, PlanLeg, PlanPlace } from '@/types/transit';
+import type { Itinerary, ItineraryTag, PlanPlace } from '@/types/transit';
+import { addMinutes, bogotaClock, bogotaNow, formatTime, hm, ymd } from '@/lib/schedule';
 
 /**
  * TransMilenio stop names pack the platform into the name: "Flores B - 4 ó 6-T"
@@ -13,7 +14,8 @@ export function stopLabel(raw: string): { station: string; platform: string | nu
 }
 
 export const TAG_LABELS: Record<ItineraryTag, string> = {
-    'fastest': 'Más rápida',
+    'fastest': 'Llega primero',
+    'latest': 'Sale más tarde',
     'fewest-transfers': 'Menos transbordos',
     'least-walking': 'Menos caminata',
 };
@@ -28,12 +30,58 @@ export function transferText(n: number): string {
     return n === 1 ? '1 transbordo' : `${n} transbordos`;
 }
 
-export function transitLegs(it: Itinerary): PlanLeg[] {
-    return it.legs.filter((l) => l.mode === 'TRANSIT');
+/**
+ * When the trip starts and ends, as clock text: the planner's own times, which
+ * include the wait for each bus. `departAt` (a Bogotá wall-clock date) plus the
+ * duration is the fallback for trips saved before those times existed.
+ */
+export function tripTimes(it: Itinerary, departAt: Date | null = null): { departs: string; arrives: string } | null {
+    if (it.departsAt && it.arrivesAt) return { departs: bogotaClock(it.departsAt), arrives: bogotaClock(it.arrivesAt) };
+    return departAt ? { departs: formatTime(departAt), arrives: formatTime(addMinutes(departAt, it.durationMin)) } : null;
 }
 
+/** "mié 23 dic" when the trip isn't today, so its times aren't taken for today's. */
+export function otherDay(departsAt: number | undefined, now: number): string | null {
+    if (!departsAt || !now) return null;
+    const day = bogotaNow(new Date(departsAt));
+    if (ymd(day) === ymd(bogotaNow(new Date(now)))) return null;
+    return day.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[.,]| de(?= )/g, '');
+}
+
+/** Minutes until it's time to leave, negative once that moment passed; null when it isn't known. */
+export function leavesIn(it: Itinerary, now: number): number | null {
+    return now && it.departsAt ? Math.round((it.departsAt - now) / 60000) : null;
+}
+
+/** An option, and the ones after it that start with the same bus at the same stop. */
+export interface OptionGroup {
+    first: Itinerary;
+    more: Itinerary[];
+}
+
+/**
+ * Six of seven options may only change what comes after the G12. Those go under the
+ * first one, unless they're the best at something (fewer transfers, less walking).
+ */
+export function groupOptions(itineraries: Itinerary[]): OptionGroup[] {
+    const groups = new Map<string, OptionGroup>();
+    for (const it of itineraries) {
+        const ride = it.legs.find((leg) => leg.mode === 'TRANSIT');
+        const start = ride ? `${ride.line!.code}|${ride.from.id}` : 'a pie';
+        const same = groups.get(start);
+        if (!same) groups.set(start, { first: it, more: [] });
+        else if (it.tags.length) groups.set(it.id, { first: it, more: [] });
+        else same.more.push(it);
+    }
+    return [...groups.values()];
+}
+
+/** "$3.550" */
+export const pesos = (value: number) => `$${value.toLocaleString('es-CO')}`;
+
 export interface Departure {
-    mode: 'now' | 'at';
+    /** 'by': the date and time are for being there */
+    mode: 'now' | 'at' | 'by';
     /** yyyy-MM-dd, Bogotá wall date */
     date: string;
     /** HH:mm, Bogotá wall time */
@@ -48,12 +96,24 @@ export function departureDate(dep: Departure, now: Date): Date {
     return new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0);
 }
 
-export function ymd(date: Date): string {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+/** As it goes in the address of the page and in the one of the API. */
+export function departureParams(dep: Departure): Record<string, string> {
+    if (dep.mode === 'now') return {};
+    return { date: dep.date, time: dep.time, ...(dep.mode === 'by' ? { llegar: '1' } : {}) };
 }
 
-export function hm(date: Date): string {
-    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+export function departureFromParams(q: URLSearchParams): Departure {
+    const date = q.get('date') || '', time = q.get('time') || '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}/.test(time)) return { mode: 'now', date: '', time: '' };
+    return { mode: q.get('llegar') === '1' ? 'by' : 'at', date, time: time.slice(0, 5) };
+}
+
+/** Right after these ones have left. */
+export function laterThan(itineraries: Itinerary[]): Departure | null {
+    const last = Math.max(0, ...itineraries.map((it) => it.departsAt ?? 0));
+    if (!last) return null;
+    const wall = addMinutes(bogotaNow(new Date(last)), 1);
+    return { mode: 'at', date: ymd(wall), time: hm(wall) };
 }
 
 /** Query string for /planear deep links and /api/plan. */

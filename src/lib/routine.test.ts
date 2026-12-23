@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { leaveInMinutes, suggestRoutine, type RoutineTrip } from './routine';
-import type { PlanPlace } from '@/types/transit';
+import { arrivalEstimate, leaveInMinutes, suggestRoutine, type RoutineTrip } from './routine';
+import type { Itinerary, PlanPlace } from '@/types/transit';
 
 const home: PlanPlace = { name: 'Casa', lat: 4.6486, lng: -74.0628 };
 const work: PlanPlace = { name: 'Trabajo', lat: 4.6930, lng: -74.0560 };
@@ -53,5 +53,35 @@ describe('leaveInMinutes', () => {
     it('subtracts the walk and a one-minute margin from the bus arrival', () => {
         expect(leaveInMinutes(12, 5)).toBe(6);
         expect(leaveInMinutes(4, 5)).toBe(-2);
+    });
+});
+
+describe('arrivalEstimate', () => {
+    const min = (n: number) => n * 60000;
+    const now = Date.UTC(2026, 11, 22, 18, 0);
+    // Leaves in 10 min, 5 min walk, bus at 15, 40 min from boarding to the door (a wait included)
+    const plan = {
+        durationMin: 45, departsAt: now + min(10), arrivesAt: now + min(55),
+        legs: [{ mode: 'WALK', durationMin: 5 }, { mode: 'TRANSIT', durationMin: 25, startsAt: now + min(15) }, { mode: 'WALK', durationMin: 4 }],
+    } as unknown as Itinerary;
+
+    it("follows the live bus, with the rest of the plan's waits", () => {
+        expect(arrivalEstimate(plan, now, { minutes: 8, walkMin: 5 })).toBe(now + min(48));
+    });
+
+    it('counts the walk when the bus is already there', () => {
+        expect(arrivalEstimate(plan, now, { minutes: 4, walkMin: 5 })).toBe(now + min(45));
+    });
+
+    it("uses the plan's own arrival without a live bus, or a trip from now once it left", () => {
+        expect(arrivalEstimate(plan, now, null)).toBe(now + min(55));
+        const later = now + min(20);
+        expect(arrivalEstimate(plan, later, null)).toBe(later + min(45));
+    });
+
+    it('works with a plan without times', () => {
+        const old = { ...plan, departsAt: undefined, arrivesAt: undefined, legs: plan.legs.map((l) => ({ ...l, startsAt: undefined })) };
+        expect(arrivalEstimate(old, now, null)).toBe(now + min(45));
+        expect(arrivalEstimate(old, now, { minutes: 8, walkMin: 5 })).toBe(now + min(48));
     });
 });

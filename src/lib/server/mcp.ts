@@ -13,9 +13,9 @@ const INSTRUCTIONS = `TransMi: datos en vivo para moverse por Bogotá en TransMi
 
 /**
  * The assistant's tools as an MCP server. Built per request: the HTTP transport is stateless,
- * so nothing outlives the call.
+ * so nothing outlives the call. `refuse` gives the reason to turn down a call to a tool, if there's one.
  */
-export function createMcpServer(appOrigin: string): McpServer {
+export function createMcpServer(appOrigin: string, refuse: (tool: string) => string | null = () => null): McpServer {
     const server = new McpServer({ name: 'transmi', title: 'TransMi', version: '1.0.0' }, { instructions: INSTRUCTIONS });
 
     for (const tool of createTools(() => { }, {}, { appOrigin })) {
@@ -27,6 +27,8 @@ export function createMcpServer(appOrigin: string): McpServer {
                 annotations: { readOnlyHint: true, openWorldHint: true },
             },
             async (input) => {
+                const refused = refuse(tool.name);
+                if (refused) return { content: [{ type: 'text', text: refused }], isError: true };
                 try {
                     return { content: [{ type: 'text', text: await tool.run(input) }] };
                 } catch (err) {

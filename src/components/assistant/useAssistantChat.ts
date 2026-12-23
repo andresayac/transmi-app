@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useHydrated } from '@/stores/app';
 import type { AssistantContext, AssistantEvent, AssistantPart, ChatTurn, UiMessage } from './types';
 
 const STORAGE_KEY = 'transmi-assistant-chat';
@@ -57,7 +58,8 @@ function toTurns(messages: UiMessage[]): ChatTurn[] {
         .map((m) => ({ role: m.role, content: m.content }));
 }
 
-export function useAssistantChat(getContext: () => AssistantContext) {
+/** `getContext`: what goes with a question, from what the rider has written in this conversation. */
+export function useAssistantChat(getContext: (written: string) => AssistantContext) {
     const [messages, setMessages] = useState<UiMessage[]>([]);
     const [streaming, setStreaming] = useState(false);
     const [notConfigured, setNotConfigured] = useState(false);
@@ -74,11 +76,14 @@ export function useAssistantChat(getContext: () => AssistantContext) {
         messagesRef.current = messages;
     }, [messages]);
 
-    useEffect(() => {
-        setMessages(loadSaved());
+    // The saved conversation joins the first render after hydration (the server renders an empty one)
+    const hydrated = useHydrated();
+    if (hydrated && !restored) {
         setRestored(true);
-        return () => controller.current?.abort();
-    }, []);
+        setMessages(loadSaved());
+    }
+
+    useEffect(() => () => controller.current?.abort(), []);
 
     useEffect(() => {
         if (!restored) return;
@@ -105,7 +110,7 @@ export function useAssistantChat(getContext: () => AssistantContext) {
             const res = await fetch('/api/asistente', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ messages: toTurns(history), context: contextRef.current() }),
+                body: JSON.stringify({ messages: toTurns(history), context: contextRef.current(history.filter((m) => m.role === 'user').map((m) => m.content).join('\n')) }),
                 signal: ctrl.signal,
             });
 

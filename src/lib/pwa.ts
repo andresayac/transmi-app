@@ -1,12 +1,33 @@
 'use client';
 
+import { api } from './api';
+
 export function isStandalone(): boolean {
     return window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
-export function isIOS(): boolean {
-    return /iPhone|iPad|iPod/i.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent);
+export interface Device {
+    os: 'ios' | 'android' | 'desktop';
+    /** "inapp": the browser inside Instagram, Facebook… which can't install anything */
+    browser: 'safari' | 'chrome' | 'edge' | 'firefox' | 'samsung' | 'inapp' | 'other';
 }
+
+/** The steps to install change with the system and the browser. iPads say they're Macs, but no Mac has a touch screen. */
+export function deviceFrom(ua: string, touchPoints: number): Device {
+    const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1);
+    const os = ios ? 'ios' : /Android/i.test(ua) ? 'android' : 'desktop';
+    const browser = /FBAN|FBAV|FB_IAB|Instagram|TikTok|BytedanceWebview|\bLine\/|; wv\)/i.test(ua) ? 'inapp'
+        : /EdgiOS|EdgA?\//i.test(ua) ? 'edge'
+        : /FxiOS|Firefox\//i.test(ua) ? 'firefox'
+        : /SamsungBrowser/i.test(ua) ? 'samsung'
+        : /CriOS|Chrome\//i.test(ua) ? 'chrome'
+        : /Safari\//i.test(ua) ? 'safari'
+        // Links opened inside another iPhone app don't say "Safari"
+        : ios ? 'inapp' : 'other';
+    return { os, browser };
+}
+
+export const currentDevice = () => deviceFrom(navigator.userAgent, navigator.maxTouchPoints);
 
 /**
  * Can this phone get notifications while TransMi is closed?
@@ -14,7 +35,7 @@ export function isIOS(): boolean {
  */
 export function pushSupport(): 'ok' | 'install' | 'unsupported' {
     if ('serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined') return 'ok';
-    return isIOS() && !isStandalone() ? 'install' : 'unsupported';
+    return currentDevice().os === 'ios' && !isStandalone() ? 'install' : 'unsupported';
 }
 
 function base64UrlBytes(value: string): Uint8Array<ArrayBuffer> {
@@ -35,11 +56,9 @@ const SW_READY_MS = 8000;
  * unless the server's key changed. Needs notification permission already granted.
  */
 export async function pushSubscription(): Promise<PushSubscriptionJSON> {
-    const res = await fetch('/api/avisos', { cache: 'no-store' });
-    if (!res.ok) throw new Error(`avisos ${res.status}`);
-    const key = base64UrlBytes(((await res.json()) as { publicKey: string }).publicKey);
+    const key = base64UrlBytes((await api<{ publicKey: string }>('/api/avisos', { cache: 'no-store' })).publicKey);
 
-    // The service worker only runs in production builds (see ServiceWorkerRegistration)
+    // The service worker only runs in production builds (see AppUpdates)
     const reg = await Promise.race([
         navigator.serviceWorker.ready,
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error('sin service worker')), SW_READY_MS)),

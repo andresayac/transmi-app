@@ -6,6 +6,7 @@ import { Bookmark, Compass, House, Map, Route } from 'lucide-react';
 import { useAppStore, useHydrated } from '@/stores/app';
 import AssistantOrb from '@/components/brand/AssistantOrb';
 import TransMiLogo from '@/components/ui/TransMiLogo';
+import { isSection } from '@/lib/layout';
 import { cn } from '@/lib/utils';
 import ThemeToggle from './ThemeToggle';
 
@@ -43,7 +44,7 @@ export default function SideRail() {
 
             <ul className="flex flex-col gap-1 mr-[3px]">
                 {items.map((item) => {
-                    const active = item.path === '/' ? pathname === '/' : pathname.startsWith(item.path);
+                    const active = isSection(item.path, pathname);
                     const Icon = item.icon;
                     return (
                         <li key={item.path}>

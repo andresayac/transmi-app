@@ -2,13 +2,15 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Check, ChevronRight, Navigation, X } from 'lucide-react';
+import { Check, Navigation, X } from 'lucide-react';
 import BottomSheet from '@/components/ui/BottomSheet';
 import PinStopButton from '@/components/transit/PinStopButton';
 import ArrivalBoard from '@/components/transit/ArrivalBoard';
+import BusAlertButton from '@/components/transit/BusAlertButton';
 import RouteBadge from '@/components/transit/RouteBadge';
-import { transmilenioApi } from '@/services/transmilenio';
-import { formatClock, isActiveNow } from '@/lib/schedule';
+import { getStopRoutes } from '@/services/transmilenio';
+import { byCode, systemName } from '@/lib/routes';
+import { serviceLabel, serviceNow } from '@/lib/schedule';
 import type { StationMapEntry } from '@/types/station';
 import type { RouteSearchResult } from '@/types/route';
 import type { Arrival } from '@/types/transit';
@@ -29,10 +31,10 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
 
     useEffect(() => {
         let cancelled = false;
-        transmilenioApi.getRutasByEstacion(station.id)
+        getStopRoutes(station.id)
             .then((data) => {
                 if (cancelled) return;
-                setRutas(data.filter((r, i, arr) => arr.findIndex((x) => x.id === r.id) === i));
+                setRutas(data);
                 setStatus('ready');
             })
             .catch(() => {
@@ -44,8 +46,8 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
     }, [station.id]);
 
     const sorted = useMemo(() => {
-        const rank = (r: RouteSearchResult) => (isActiveNow(r.horarios?.data) === false ? 1 : 0);
-        return [...rutas].sort((a, b) => rank(a) - rank(b) || a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+        const rank = (r: RouteSearchResult) => Number(serviceNow(r.horarios?.data)?.state === 'closed');
+        return [...rutas].sort((a, b) => rank(a) - rank(b) || byCode(a, b));
     }, [rutas]);
 
     const toggle = (id: string) => setSelected((prev) => {
@@ -98,6 +100,7 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
             <div className="px-4 pb-28 space-y-5">
                 <ArrivalBoard
                     paradero={station.codigo}
+                    stopName={station.nombre}
                     title="Próximas llegadas"
                     limit={8}
                     onSelect={status === 'ready' && rutas.length ? openArrival : undefined}
@@ -105,7 +108,7 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
 
                 <section>
                     <h3 className="font-signage text-19 font-bold mb-1">Rutas que paran aquí</h3>
-                    <p className="text-12 text-muted-foreground mb-2">Marca varias para comparar sus buses en vivo, o toca una para ver su recorrido.</p>
+                    <p className="text-12 text-muted-foreground mb-2">Marca varias para comparar sus buses en vivo, toca una para ver su recorrido, o usa la campana para que te avisemos cuando venga.</p>
 
                     {status === 'loading' && (
                         <div className="space-y-2" aria-hidden>
@@ -121,7 +124,8 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
 
                     <ul className="divide-y divide-border">
                         {sorted.map((r) => {
-                            const active = isActiveNow(r.horarios?.data);
+                            const service = serviceNow(r.horarios?.data);
+                            const closed = service?.state === 'closed';
                             const checked = selected.has(r.id);
                             return (
                                 <li key={r.id} className="flex items-center gap-2 py-1">
@@ -137,19 +141,20 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
                                         </span>
                                     </button>
                                     <button onClick={() => onOpenRoute(r)} className="flex-1 min-w-0 flex items-center gap-3 py-2 text-left rounded-xl active:opacity-70">
-                                        <RouteBadge code={r.codigo} color={r.color} size="md" inactive={active === false} />
+                                        <RouteBadge code={r.codigo} color={r.color} size="md" inactive={closed} />
                                         <span className="flex-1 min-w-0">
                                             <span className="flex items-center gap-1.5">
                                                 <span className="font-signage text-17 font-semibold truncate">{r.nombre}</span>
-                                                {active === true && <span className="live-dot shrink-0" aria-label="Operando ahora" />}
+                                                {service?.state === 'running' && <span className="live-dot shrink-0" aria-label="Operando ahora" />}
                                             </span>
                                             <span className="block text-12 text-muted-foreground truncate">
-                                                {active === false ? 'Fuera de horario · ' : ''}
-                                                {(r.horarios?.data || []).map((h) => `${h.convencion} ${formatClock(h.hora_inicio)}–${formatClock(h.hora_fin)}`).join(' · ') || r.tipoServicio}
+                                                {[systemName(r.tipoServicio), service && serviceLabel(service)].filter(Boolean).join(' · ')}
                                             </span>
                                         </span>
-                                        <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
                                     </button>
+                                    {!closed && (
+                                        <BusAlertButton stop={{ code: station.codigo, name: station.nombre }} route={{ code: r.codigo, name: r.nombre, color: r.color }} />
+                                    )}
                                 </li>
                             );
                         })}

@@ -30,3 +30,13 @@ export function useIsDesktop(): boolean {
 export function panelPadding(bottom: number) {
     return isDesktop() ? { top: 0, bottom: 0, left: SIDE_PANEL_SPACE, right: 0 } : { top: 0, bottom, left: 0, right: 0 };
 }
+
+/** The screens that belong to a section of the navigation without being under its address. */
+const SECTION_OF: Record<string, string> = { ruta: '/explorar', estacion: '/explorar', troncal: '/explorar', zona: '/explorar', ajustes: '/favoritos' };
+
+/** Is this section of the navigation the one on screen? */
+export function isSection(path: string, pathname: string): boolean {
+    if (path === '/') return pathname === '/';
+    const first = pathname.split('/')[1];
+    return `/${first}` === path || SECTION_OF[first] === path;
+}

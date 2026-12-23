@@ -25,7 +25,8 @@ import { useAssistantChat } from '@/components/assistant/useAssistantChat';
 import { canSpeak, speak, stopSpeaking, unlockSpeech, useBrowserSupport } from '@/components/assistant/useSpeech';
 import type { AssistantContext } from '@/components/assistant/types';
 import { useGeolocation } from '@/hooks/useGeolocation';
-import { useAppStore, useHydrated } from '@/stores/app';
+import { placesNamed } from '@/lib/places';
+import { type SavedPlace, useAppStore, useHydrated } from '@/stores/app';
 
 const VOICE_KEY = 'transmi-assistant-voice';
 const voiceListeners = new Set<() => void>();
@@ -54,13 +55,18 @@ export default function AssistantPage() {
     const hydrated = useHydrated();
     const home = useAppStore((s) => s.home);
     const work = useAppStore((s) => s.work);
+    const savedPlaces = useAppStore((s) => s.savedPlaces);
     const { latitude, longitude } = useGeolocation();
 
-    const getContext = useCallback((): AssistantContext => ({
-        ...(latitude !== null && longitude !== null ? { lat: latitude, lng: longitude } : {}),
-        home: hydrated && home ? { name: home.name, detail: home.detail, lat: home.lat, lng: home.lng } : null,
-        work: hydrated && work ? { name: work.name, detail: work.detail, lat: work.lat, lng: work.lng } : null,
-    }), [latitude, longitude, hydrated, home, work]);
+    const getContext = useCallback((written: string): AssistantContext => {
+        const plain = ({ name, detail, lat, lng }: SavedPlace) => ({ name, detail, lat, lng });
+        return {
+            ...(latitude !== null && longitude !== null ? { lat: latitude, lng: longitude } : {}),
+            home: hydrated && home ? plain(home) : null,
+            work: hydrated && work ? plain(work) : null,
+            places: hydrated ? placesNamed(savedPlaces, written).map((saved) => ({ label: saved.label, place: plain(saved) })) : [],
+        };
+    }, [latitude, longitude, hydrated, home, work, savedPlaces]);
 
     const { messages, streaming, notConfigured, send, retry, stop, reset } = useAssistantChat(getContext);
 

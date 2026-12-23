@@ -74,18 +74,6 @@ export function busPopupContent(bus: LiveBus, color: string, routeCode: string) 
     return wrap;
 }
 
-export function stopPopupContent(name: string, sub: string, routeCode?: string, color?: string) {
-    const wrap = h('div', 'p-3 min-w-[170px] font-sans');
-    if (routeCode && color) {
-        const top = h('div', 'mb-1.5');
-        top.appendChild(badge(routeCode, color));
-        wrap.appendChild(top);
-    }
-    wrap.appendChild(h('p', 'font-signage text-17 font-bold leading-tight', name));
-    if (sub) wrap.appendChild(h('p', 'text-12 text-muted-foreground mt-0.5', sub));
-    return wrap;
-}
-
 export function tooltipContent(text: string) {
     return h('div', 'px-2.5 py-1.5 rounded-lg bg-black/85 text-white text-12 font-semibold whitespace-nowrap', text);
 }

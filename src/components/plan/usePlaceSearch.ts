@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { api, ApiError, whyFailed } from '@/lib/api';
 import type { PlanPlace } from '@/types/transit';
 
 interface SearchResult {
@@ -18,22 +19,19 @@ export function usePlaceSearch(query: string, near?: { lat: number; lng: number 
     useEffect(() => {
         if (q.length < 2) return;
         const ctrl = new AbortController();
-        const timer = setTimeout(async () => {
+        const timer = setTimeout(() => {
             const params = new URLSearchParams({ q });
             if (nearKey) {
                 const [lat, lng] = nearKey.split(',');
                 params.set('lat', lat);
                 params.set('lng', lng);
             }
-            try {
-                const res = await fetch(`/api/geocode?${params.toString()}`, { signal: ctrl.signal });
-                const json = await res.json();
-                if (!res.ok) throw new Error(json?.error || 'Sin conexión');
-                setResult({ query: q, places: json.places || [], error: null });
-            } catch (err) {
-                if ((err as Error).name === 'AbortError') return;
-                setResult({ query: q, places: [], error: 'No pudimos buscar lugares. Revisa tu conexión.' });
-            }
+            api<{ places: PlanPlace[] }>(`/api/geocode?${params}`, { signal: ctrl.signal }).then(
+                ({ places }) => setResult({ query: q, places, error: null }),
+                (err) => {
+                    if (err instanceof ApiError) setResult({ query: q, places: [], error: whyFailed(err, 'buscar lugares') });
+                },
+            );
         }, 250);
         return () => {
             clearTimeout(timer);

@@ -23,6 +23,9 @@ const DONE_LABEL: Record<string, string> = {
     troncales: 'Troncal consultada',
     zonas_sitp: 'Zona consultada',
     seguir_viaje: 'Viaje consultado',
+    desvios: 'Desvíos consultados',
+    guardar_lugar: 'Lugar listo para guardar',
+    avisar_bus: 'Aviso listo para activar',
 };
 
 const FAILED_LABEL = 'No se pudo completar';

@@ -1,32 +1,27 @@
-async function shareOrCopy(data: { title: string; text: string; url: string }) {
+import { routeHref, type RouteName } from '@/lib/routes';
+
+/** With the phone's share menu, or copied where there's none. "copied" is the only one the screen has to announce. */
+export async function shareLink({ title, text, path }: { title: string; text: string; path: string }): Promise<'shared' | 'copied' | 'cancelled' | 'failed'> {
+    const url = `${window.location.origin}${path}`;
     if (navigator.share) {
         try {
-            await navigator.share(data);
-            return { success: true, method: 'native' as const };
+            await navigator.share({ title, text, url });
+            return 'shared';
         } catch (err) {
-            if ((err as Error).name === 'AbortError') {
-                return { success: false, method: 'cancelled' as const };
-            }
+            if ((err as Error).name === 'AbortError') return 'cancelled';
         }
     }
-
     try {
-        await navigator.clipboard.writeText(data.url);
-        return { success: true, method: 'clipboard' as const };
+        await navigator.clipboard.writeText(url);
+        return 'copied';
     } catch {
-        return { success: false, method: 'failed' as const };
+        return 'failed';
     }
 }
 
-export async function shareRoute(route: { id: string; nombre: string; codigo: string }) {
-    const params = new URLSearchParams({ id: route.id, nombre: route.nombre, codigo: route.codigo });
-    return shareOrCopy({
-        title: `TransMi · ${route.codigo}`,
-        text: `Mira la ruta ${route.codigo} – ${route.nombre} y sus buses en vivo`,
-        url: `${window.location.origin}/mapa?${params.toString()}`,
-    });
-}
-
-export async function shareLink(title: string, text: string, path: string) {
-    return shareOrCopy({ title, text, url: `${window.location.origin}${path}` });
-}
+/** What's said about a route when it's shared. */
+export const routeShare = (route: RouteName) => ({
+    title: `Ruta ${route.codigo} · ${route.nombre}`,
+    text: `La ruta ${route.codigo} hacia ${route.nombre}, con sus buses en vivo`,
+    path: routeHref(route),
+});

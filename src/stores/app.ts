@@ -4,6 +4,12 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Itinerary, PlanPlace } from '@/types/transit';
+import type { ShareHandle } from '@/lib/tripShare';
+import type { TrustedContact } from '@/lib/contact';
+import { sameSpot } from '@/lib/geo';
+import { isTripOpen } from '@/lib/trip';
+import { api } from '@/lib/api';
+import { type BusAlert, isBusAlertOpen, isSameBus, MAX_BUS_ALERTS } from '@/lib/busAlerts';
 import { DEFAULT_TTS_VOICE } from '@/lib/voices';
 
 export interface FavoriteRoute {
@@ -39,7 +45,7 @@ export interface ActiveTrip {
     to: PlanPlace;
     startedAt: string;
     /** Short "Sigue mi viaje" link, once shared: the key lets this phone report progress */
-    share?: { id: string; key: string };
+    share?: ShareHandle;
     /** Trip registered for alerts with TransMi closed (see lib/tripAlerts.ts) */
     alerts?: { id: string; key: string };
 }
@@ -80,7 +86,7 @@ export interface Settings {
     lockAlerts: boolean;
 }
 
-interface AppState {
+export interface AppState {
     favorites: FavoriteRoute[];
     searchHistory: string[];
     home: SavedPlace | null;
@@ -90,32 +96,55 @@ interface AppState {
     trips: TripLog[];
     activeTrip: ActiveTrip | null;
     pinnedStops: PinnedStop[];
+    /** Who to tell about each trip (see lib/contact.ts) */
+    trustedContact: TrustedContact | null;
+    /** Buses the server tells this phone about (see lib/busAlerts.ts) */
+    busAlerts: BusAlert[];
     cardNumber: string;
     lastBalance: { value: number; at: string } | null;
     settings: Settings;
 
     addFavorite: (route: { id: string; codigo: string; nombre: string; tipo?: string; tipoServicio?: string; color?: string }) => void;
     removeFavorite: (id: string) => void;
-    clearFavorites: () => void;
+    moveFavorite: (id: string, by: -1 | 1) => void;
     addSearch: (term: string) => void;
     removeSearch: (term: string) => void;
     clearSearches: () => void;
     setHome: (place: PlanPlace | null) => void;
     setWork: (place: PlanPlace | null) => void;
     savePlace: (place: PlanPlace, label: string) => void;
+    changePlace: (id: string, place: PlanPlace, label: string) => void;
     removePlace: (id: string) => void;
+    movePlace: (id: string, by: -1 | 1) => void;
     pushRecentPlace: (place: PlanPlace) => void;
     startTrip: (trip: Omit<ActiveTrip, 'startedAt'>) => void;
     endTrip: (completed: boolean) => void;
-    setTripShare: (share: { id: string; key: string }) => void;
+    clearTrips: () => void;
+    setTripShare: (share: ShareHandle) => void;
     setTripAlerts: (alerts: { id: string; key: string } | undefined) => void;
     pinStop: (stop: PinnedStop) => void;
     unpinStop: (codigo: string) => void;
+    setTrustedContact: (contact: TrustedContact | null) => void;
+    /** One per route and stop: asking again replaces it */
+    saveBusAlert: (alert: BusAlert) => void;
+    /** The rider no longer wants it: the server forgets it too */
+    cancelBusAlert: (id: string) => void;
+    /** They ended by themselves */
+    forgetBusAlerts: (ids: string[]) => void;
     setCard: (number: string, balance?: number) => void;
     updateSettings: (patch: Partial<Settings>) => void;
 }
 
 const STORAGE_KEY = 'transmi-store';
+
+/** The list with one item a place up or down; the same when it's already at that end. */
+function moved<T extends { id: string }>(list: T[], id: string, by: -1 | 1): T[] {
+    const from = list.findIndex((item) => item.id === id), to = from + by;
+    if (from < 0 || to < 0 || to >= list.length) return list;
+    const next = [...list];
+    [next[from], next[to]] = [next[to], next[from]];
+    return next;
+}
 
 function readLegacy<T>(key: string, fallback: T): T {
     try {
@@ -127,8 +156,6 @@ function readLegacy<T>(key: string, fallback: T): T {
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-
-const samePlace = (a: PlanPlace, b: PlanPlace) => Math.abs(a.lat - b.lat) < 0.0003 && Math.abs(a.lng - b.lng) < 0.0003;
 
 export const useAppStore = create<AppState>()(
     persist(
@@ -142,6 +169,8 @@ export const useAppStore = create<AppState>()(
             trips: [],
             activeTrip: null,
             pinnedStops: [],
+            trustedContact: null,
+            busAlerts: [],
             cardNumber: '',
             lastBalance: null,
             settings: { theme: 'system', voice: true, alarmStops: 2, mapLight: 'auto', ttsVoice: DEFAULT_TTS_VOICE, shareName: '', dataSaver: 'auto', textSize: 'normal', highContrast: false, nearbySystem: 'auto', lockAlerts: false },
@@ -163,7 +192,7 @@ export const useAppStore = create<AppState>()(
                 }));
             },
             removeFavorite: (id) => set((s) => ({ favorites: s.favorites.filter((f) => f.id !== id) })),
-            clearFavorites: () => set({ favorites: [] }),
+            moveFavorite: (id, by) => set((s) => ({ favorites: moved(s.favorites, id, by) })),
 
             addSearch: (term) => {
                 const t = term.trim();
@@ -176,10 +205,12 @@ export const useAppStore = create<AppState>()(
             setHome: (place) => set({ home: place ? { ...place, id: 'home', label: 'Casa', kind: 'home' } : null }),
             setWork: (place) => set({ work: place ? { ...place, id: 'work', label: 'Trabajo', kind: 'work' } : null }),
             savePlace: (place, label) => set((s) => ({ savedPlaces: [{ ...place, id: uid(), label, kind: 'saved' as const }, ...s.savedPlaces].slice(0, 20) })),
+            changePlace: (id, place, label) => set((s) => ({ savedPlaces: s.savedPlaces.map((p) => (p.id === id ? { ...place, id, label, kind: 'saved' as const } : p)) })),
             removePlace: (id) => set((s) => ({ savedPlaces: s.savedPlaces.filter((p) => p.id !== id) })),
+            movePlace: (id, by) => set((s) => ({ savedPlaces: moved(s.savedPlaces, id, by) })),
             pushRecentPlace: (place) => {
                 if (place.kind === 'gps') return;
-                set((s) => ({ recentPlaces: [place, ...s.recentPlaces.filter((p) => !samePlace(p, place))].slice(0, 8) }));
+                set((s) => ({ recentPlaces: [place, ...s.recentPlaces.filter((p) => !sameSpot(p, place))].slice(0, 8) }));
             },
 
             startTrip: (trip) => set({ activeTrip: { ...trip, startedAt: new Date().toISOString() } }),
@@ -202,6 +233,7 @@ export const useAppStore = create<AppState>()(
                 }
                 set({ activeTrip: null });
             },
+            clearTrips: () => set({ trips: [] }),
 
             setTripShare: (share) => set((s) => (s.activeTrip ? { activeTrip: { ...s.activeTrip, share } } : {})),
             setTripAlerts: (alerts) => set((s) => (s.activeTrip ? { activeTrip: { ...s.activeTrip, alerts } } : {})),
@@ -211,6 +243,19 @@ export const useAppStore = create<AppState>()(
                 set((s) => ({ pinnedStops: [...s.pinnedStops, stop].slice(-4) }));
             },
             unpinStop: (codigo) => set((s) => ({ pinnedStops: s.pinnedStops.filter((p) => p.codigo !== codigo) })),
+
+            setTrustedContact: (trustedContact) => set({ trustedContact }),
+
+            saveBusAlert: (alert) => set((s) => ({
+                busAlerts: [alert, ...s.busAlerts.filter((a) => !isSameBus(a, alert))].slice(0, MAX_BUS_ALERTS),
+            })),
+            cancelBusAlert: (id) => {
+                const alert = get().busAlerts.find((a) => a.id === id);
+                get().forgetBusAlerts([id]);
+                // Without signal it ends by itself after two hours
+                if (alert) void api(`/api/avisos/bus/${id}`, { method: 'DELETE', body: { key: alert.key }, keepalive: true }).catch(() => undefined);
+            },
+            forgetBusAlerts: (ids) => set((s) => ({ busAlerts: s.busAlerts.filter((a) => !ids.includes(a.id)) })),
 
             setCard: (number, balance) =>
                 set({ cardNumber: number, ...(balance !== undefined ? { lastBalance: { value: balance, at: new Date().toISOString() } } : {}) }),
@@ -223,7 +268,17 @@ export const useAppStore = create<AppState>()(
             storage: createJSONStorage(() => localStorage),
             skipHydration: true,
             merge: (persisted, current) => {
-                if (persisted) return { ...current, ...(persisted as Partial<AppState>), settings: { ...current.settings, ...((persisted as Partial<AppState>).settings || {}) } };
+                if (persisted) {
+                    const saved = persisted as Partial<AppState>;
+                    return {
+                        ...current,
+                        ...saved,
+                        // Without this, a trip nobody ended would still be "en curso" the next day
+                        activeTrip: saved.activeTrip && isTripOpen(saved.activeTrip.startedAt) ? saved.activeTrip : null,
+                        busAlerts: (saved.busAlerts ?? []).filter((alert) => isBusAlertOpen(alert, Date.now())),
+                        settings: { ...current.settings, ...(saved.settings || {}) },
+                    };
+                }
                 // First run on v3: bring over data saved by the previous version
                 const legacyDark = typeof window !== 'undefined' ? localStorage.getItem('darkMode') : null;
                 return {
@@ -238,11 +293,22 @@ export const useAppStore = create<AppState>()(
     ),
 );
 
-// Keep open tabs in sync: when another tab saves, reload that data here, so this
-// tab's older in-memory state can't overwrite it on its next save.
+/** A trip nobody ended: closed without counting it as finished. */
+export function closeForgottenTrip() {
+    const { activeTrip, endTrip } = useAppStore.getState();
+    if (activeTrip && !isTripOpen(activeTrip.startedAt)) endTrip(false);
+}
+
 if (typeof window !== 'undefined') {
+    // Keep open tabs in sync: when another tab saves, reload that data here, so this
+    // tab's older in-memory state can't overwrite it on its next save.
     window.addEventListener('storage', (event) => {
         if (event.key === STORAGE_KEY && event.newValue && useAppStore.persist.hasHydrated()) void useAppStore.persist.rehydrate();
+        // Another tab erased everything: with what's in memory, this one would write it again
+        if (event.key === null) window.location.reload();
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) closeForgottenTrip();
     });
 }
 
@@ -258,5 +324,3 @@ export function useHydrated(): boolean {
     }, []);
     return hydrated;
 }
-
-export const THEME_STORAGE_KEY = STORAGE_KEY;

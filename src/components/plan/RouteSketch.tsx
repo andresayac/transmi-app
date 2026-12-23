@@ -13,7 +13,10 @@ const DEFAULT_PAD = { top: 70, bottom: 50, left: 50, right: 50 };
  * downloads. Rides keep their route color inside a contrasting casing, so
  * every color reads on both themes; walking is dotted.
  */
-export default function RouteSketch({ itinerary, from, to, rider, padding, className, onShowMap }: ItineraryMapProps & { onShowMap: () => void }) {
+export default function RouteSketch({ itinerary, from, to, rider, padding, className, onShowMap }: ItineraryMapProps & {
+    /** null: no connection, so there's no map to show */
+    onShowMap: (() => void) | null;
+}) {
     const boxRef = useRef<HTMLDivElement>(null);
     const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
@@ -82,15 +85,18 @@ export default function RouteSketch({ itinerary, from, to, rider, padding, class
                     )}
                 </svg>
             )}
-            <div className="absolute left-3 bottom-3 flex items-center gap-2">
-                <button
-                    type="button"
-                    onClick={onShowMap}
-                    className="h-9 pl-3 pr-3.5 rounded-full glass shadow-lg inline-flex items-center gap-1.5 text-13 font-semibold text-foreground active:scale-95"
-                >
-                    <MapIcon className="w-4 h-4" /> Ver mapa
-                </button>
-                <span className="text-12 font-medium text-muted-foreground">Ahorrando datos</span>
+            {/* Above the trip panel, whose rounded top covers the map's edge */}
+            <div className="absolute left-3 bottom-8 flex items-center gap-2">
+                {onShowMap && (
+                    <button
+                        type="button"
+                        onClick={onShowMap}
+                        className="h-9 pl-3 pr-3.5 rounded-full glass shadow-lg inline-flex items-center gap-1.5 text-13 font-semibold text-foreground active:scale-95"
+                    >
+                        <MapIcon className="w-4 h-4" /> Ver mapa
+                    </button>
+                )}
+                <span className="text-12 font-medium text-muted-foreground">{onShowMap ? 'Ahorrando datos' : 'El mapa vuelve con la señal'}</span>
             </div>
         </div>
     );
