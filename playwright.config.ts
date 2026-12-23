@@ -8,7 +8,8 @@ const CI = !!process.env.CI;
 
 /**
  * End-to-end tests of the built app (`pnpm build` first). The browser's requests
- * to /api are answered by e2e/app.ts, so nothing depends on live services.
+ * to /api are answered by e2e/app.ts, and the server's to TransMilenio by
+ * e2e/server.mjs, so nothing depends on live services.
  * PLAYWRIGHT_CHANNEL=msedge (or chrome) uses that browser instead of downloading one.
  */
 export default defineConfig({
@@ -38,7 +39,7 @@ export default defineConfig({
         { name: 'computer', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     ],
     webServer: {
-        command: `node node_modules/next/dist/bin/next start -p ${PORT}`,
+        command: `node e2e/server.mjs ${PORT}`,
         url: `http://localhost:${PORT}/manifest.json`,
         env: {
             DATA_DIR: mkdtempSync(path.join(tmpdir(), 'transmi-e2e-')),

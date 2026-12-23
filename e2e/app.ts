@@ -9,6 +9,16 @@ export const NOW = new Date(plan.requestedAt);
 export const PORTAL_NORTE = { name: 'Portal Norte', detail: 'Estación TransMilenio', lat: 4.754585, lng: -74.046, kind: 'station' };
 export const ARENA = { name: 'Movistar Arena', detail: 'Galerías', lat: 4.648611, lng: -74.077222, kind: 'place' };
 
+const stop = (id: string, name: string, position: number, lat: number) =>
+    ({ id, code: `TM${id.padStart(4, '0')}`, name, address: 'AV. Caracas', lat, lng: -74.06, position, active: true, isPortal: name.startsWith('Portal') });
+
+/** The B13 with three of its stops */
+const b13 = {
+    id: '282', code: 'B13', name: 'Portal Norte', color: '#80BA27', serviceType: 'TransMilenio', geometry: [],
+    schedules: [{ convencion: 'L-S', hora_inicio: '5:00 AM', hora_fin: '10:00 PM' }],
+    stops: [stop('50', 'Portal Tunal', 0, 4.57), stop('2', 'Calle 72', 9000, 4.657), stop('1', 'Portal Norte', 19000, PORTAL_NORTE.lat)],
+};
+
 export const plannerUrl = `/planear?${new URLSearchParams({
     fromLat: String(PORTAL_NORTE.lat), fromLng: String(PORTAL_NORTE.lng), fromName: PORTAL_NORTE.name,
     toLat: String(ARENA.lat), toLng: String(ARENA.lng), toName: ARENA.name,
@@ -38,6 +48,10 @@ export class Api {
         [/^\/api\/desvios$/, () => ({ json: { detours: [] } })],
         [/^\/api\/puntos$/, () => ({ json: { points: [] } })],
         [/^\/api\/info$/, () => ({ json: { fare: 3550 } })],
+        // These the server answers itself, with the catalog in server.mjs
+        [/^\/api\/(rutas|troncales|zonas|estaciones\/\d+\/rutas)$/, () => 'real'],
+        [/^\/api\/routes\/detail$/, () => ({ json: b13 })],
+        [/^\/api\/eta$/, () => ({ json: { etas: [{ vehicleId: '1', label: 'T10056', minutes: 6, distanceM: 1900, occupancy: 'low', accessibility: '' }] } })],
         // Without the weather or the server's voice the app manages on its own
         [/^\/api\/(clima|voz)$/, () => ({ json: { error: 'No disponible' }, status: 502 })],
     ];

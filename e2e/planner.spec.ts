@@ -30,9 +30,45 @@ test('finds the way between two places', async ({ page, api }) => {
 test('leaves at the time that was asked for', async ({ page, api }) => {
     await page.goto(plannerUrl);
     await expect(options(page)).toHaveCount(2);
-    await page.getByRole('radio', { name: 'Programar' }).click();
-    await page.locator('input[type=time]').fill('18:30');
+    await page.getByRole('radio', { name: 'Salir a las' }).click();
+    await page.getByLabel('Hora de salida').fill('18:30');
     await expect.poll(() => api.asked.at(-1)).toContain('time=18%3A30');
+});
+
+test('gets there by the time that was asked for, or says it cannot', async ({ page, api }) => {
+    await page.goto(plannerUrl);
+    await page.getByRole('radio', { name: 'Llegar a las' }).click();
+    await page.getByLabel('Hora de llegada').fill('18:30');
+    await expect.poll(() => api.asked.at(-1)).toMatch(/time=18%3A30&llegar=1/);
+    await expect(page.getByText('2 opciones para llegar antes de las 6:30 pm')).toBeVisible();
+    await expect(page).toHaveURL(/llegar=1/);
+
+    await page.getByLabel('Hora de llegada').fill('13:15');
+    await expect(page.getByText('No hay cómo llegar a la 1:15 pm. Esto es lo más pronto que llegas.')).toBeVisible();
+});
+
+test('puts together the options that start with the same bus, with the fare of each', async ({ page, api }) => {
+    const [first, second] = plan.itineraries;
+    const twin = { ...first, id: 'it-9', tags: [], durationMin: 77, fare: 3550 };
+    api.on(/^\/api\/plan$/, () => ({ json: { ...plan, itineraries: [{ ...first, fare: 3550 }, twin, second] } }));
+    await page.goto(plannerUrl);
+    await expect(options(page)).toHaveCount(2);
+    await expect(options(page).first()).toContainText('$3.550');
+    await page.getByRole('button', { name: /^1 opción más que empieza con el/ }).click();
+    await page.getByRole('button', { name: /^Opción de 77 minutos/ }).click();
+    await expect(page).toHaveURL(/it=it-9/);
+});
+
+test('at night, says when service starts again', async ({ page, api }) => {
+    const night = Date.parse('2026-12-23T00:30:00-05:00');
+    await page.clock.setSystemTime(night);
+    const later = night + 3.25 * 3600000 - plan.itineraries[0].departsAt!;
+    const itineraries = plan.itineraries.map((it) => ({ ...it, departsAt: it.departsAt! + later, arrivesAt: it.arrivesAt! + later }));
+    api.on(/^\/api\/plan$/, () => ({ json: { ...plan, itineraries } }));
+    await page.goto(plannerUrl);
+    await expect(page.getByText('A esa hora no hay servicio. El primer viaje sale hoy a las 3:45 am.')).toBeVisible();
+    await page.getByRole('button', { name: 'Ver salidas más tarde' }).click();
+    await expect.poll(() => api.asked.at(-1)).toMatch(/date=2026-12-23&time=0[34]%3A/);
 });
 
 test('says what went wrong and tries again', async ({ page, api }) => {

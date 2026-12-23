@@ -14,7 +14,7 @@ test.beforeEach(async ({ page, context, api }) => {
     });
     api.on(/^\/api\/avisos$/, () => ({ json: { publicKey: 'BPxPrueb' } }));
     api.on(/^\/api\/llegadas$/, () => ({ json: { arrivals: [{ code: 'B13', destination: 'Portal Norte', minutes: 7, distanceLabel: '4,1 km', color: '#7ab800' }] } }));
-    api.on(/^\/api\/routes\/search$|^\/api\/estaciones/, () => ({ json: { lista_rutas: [], lista_estaciones: [] } }));
+    api.on(/^\/api\/estaciones/, () => ({ json: { lista_rutas: [] } }));
 });
 
 test('"avísame cuando venga mi bus": se pide en la estación, se ve en el inicio y se quita', async ({ page, api }) => {
