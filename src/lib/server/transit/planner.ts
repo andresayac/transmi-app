@@ -119,6 +119,18 @@ function withTimes(legs: PlanLeg[], steps: RawStep[], departsAt: number, arrives
 /** Earliest arrival first; the shorter trip when they tie or the planner gave no times. */
 const byArrival = (a: Itinerary, b: Itinerary) => ((a.arrivesAt ?? 0) - (b.arrivesAt ?? 0)) || a.durationMin - b.durationMin;
 
+/**
+ * Where the bus is going. Lines that run both ways come with both names, "G712
+ * Bosa Estacion || H712 El Uval": the way is the one with the ride's code. Some
+ * don't say which is which ("Suba Gaitana || Bosa San Diego"), and keep both.
+ */
+export function wayOf(code: string, longName: string): string {
+    const ways = longName.split('||').map((way) => way.trim().replace(/\s+/g, ' ')).filter(Boolean);
+    const mine = ways.find((way) => way.startsWith(`${code} `));
+    if (mine) return mine.slice(code.length + 1);
+    return ways.length > 1 ? ways.map((way) => way.replace(/^[A-Z]{1,2}\d{3} /, '')).join(' / ') : longName;
+}
+
 export async function planTrip(from: PlanPlace, to: PlanPlace, opts: { date?: string; time?: string } = {}): Promise<Itinerary[]> {
     const params: Record<string, string> = {
         origen: `${from.lat.toFixed(6)},${from.lng.toFixed(6)}`,
@@ -151,7 +163,7 @@ export async function planTrip(from: PlanPlace, to: PlanPlace, opts: { date?: st
                     from: toStop(td.departure_stop, s.start_location, 'Salida'),
                     to: toStop(td.arrival_stop, s.end_location, 'Llegada'),
                     geometry,
-                    line: { id: line.id, code, name: line.name, longName: line.long_name, color, agency, kind },
+                    line: { id: line.id, code, name: line.name, longName: wayOf(code, line.long_name || ''), color, agency, kind },
                     stops: (td.intermediate_stops || []).map((st) => toStop(st, st.location, st.name)),
                     suspendedStops: td.num_nodos_suspendidos || 0,
                 };

@@ -74,6 +74,20 @@ const sooner = {
 const plan = (...legs: object[]) => ({ body: { data: { routes: legs.map((leg) => ({ legs: [leg] })) } } });
 const usme = { name: 'Usme', lat: 4.533, lng: -74.119 }, calle26 = { name: 'Calle 26', lat: 4.645, lng: -74.101 };
 
+describe('wayOf', () => {
+    it.each([
+        ['H712', 'G712 Bosa Estacion || H712 El Uval', 'El Uval'],
+        ['G712', 'G712 Bosa Estacion || H712 El Uval', 'Bosa Estacion'],
+        ['A856', 'A856 NQS/Comuneros  || L856 Tihuaque/Violetas', 'NQS/Comuneros'],
+        ['599', 'Suba Gaitana ||  Bosa San Diego', 'Suba Gaitana / Bosa San Diego'],
+        ['LL822', 'L822 Sidel || L822 Estacion  Av. 1 de Mayo', 'Sidel / Estacion Av. 1 de Mayo'],
+        ['B13', 'Portal Norte', 'Portal Norte'],
+    ])('tells where the %s goes', async (code, longName, way) => {
+        const { wayOf } = await import('./planner');
+        expect(wayOf(code, longName)).toBe(way);
+    });
+});
+
 describe('planTrip', () => {
     it('puts first the option that arrives first, not the shortest one', async () => {
         answers = [['planeador', plan(direct, sooner)]];
