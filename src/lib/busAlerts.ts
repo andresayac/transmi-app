@@ -5,10 +5,9 @@ import { sameDirection } from './direction';
  * long before, and can close TransMi. The server watches the buses that are
  * coming to that stop and sends one push when one is that close.
  *
- * The minutes are TransMilenio's, which are short: they count on 35 km/h, and
- * on a weekday morning (5,500 buses over 27 minutes, December 2026) "5 min" took
- * 9 in the troncales and 13 in the SITP. For an alert that's the good side to be
- * wrong on: it comes early, never once the bus has left.
+ * The minutes are the ones the bus will take with the traffic there is, rounded
+ * down (see lib/server/gtfs/pace.ts): for an alert, a bit early is the good side
+ * to be wrong on.
  */
 
 export const LEAD_OPTIONS = [5, 10, 15] as const;

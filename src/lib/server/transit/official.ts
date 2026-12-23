@@ -7,7 +7,7 @@ import { bearing, type LngLat, projectOnPath } from '@/lib/geo';
 import { bogotaClock } from '@/lib/schedule';
 import type { RouteSearchResult } from '@/types/route';
 import type { LiveBus, RouteStopDetail, StopEta } from '@/types/transit';
-import { findRoute, getRouteDetail, searchRoutes } from './routes';
+import { findRoute, getRouteDetail, getRoutesWithCode } from './routes';
 
 /**
  * Live buses and arrival times from TransMilenio's open data, for when the
@@ -102,7 +102,7 @@ export async function officialLiveBuses(code: string, destination: string): Prom
         if (!route) throw new UpstreamError(`no route ${code} to ${destination}`, 502);
         return busesTo(buses, route);
     }
-    const ways = (await searchRoutes(code).catch(() => [])).filter((r) => r.codigo === code);
+    const ways = await getRoutesWithCode(code).catch(() => []);
     const placed = new Map((await Promise.all(ways.map((way) => busesTo(buses, way).catch(() => [])))).flat().map((bus) => [bus.label, bus]));
     // One that isn't on its way yet counts too: somebody may be on it
     return buses.map((bus) => placed.get(bus.label) ?? liveBus(bus, '', 0));

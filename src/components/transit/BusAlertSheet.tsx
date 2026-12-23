@@ -117,7 +117,7 @@ export default function BusAlertSheet({ stop, route, alert, onClose }: Props) {
                                 ))}
                             </div>
                         </fieldset>
-                        <p className="mt-3 text-13 leading-snug text-muted-foreground">Te llega una notificación aunque cierres TransMi o bloquees el teléfono. Los minutos son los de TransMilenio y suelen quedarse cortos: casi siempre el bus tarda un poco más.</p>
+                        <p className="mt-3 text-13 leading-snug text-muted-foreground">Te llega una notificación aunque cierres TransMi o bloquees el teléfono. Los minutos se calculan con el tráfico de este momento, así que el bus puede llegar un poco antes o un poco después.</p>
                         {error && <p className="mt-3 text-14 text-warning" role="alert">{error}</p>}
                         <button type="button" onClick={ask} disabled={sending} className="mt-5 w-full h-12 rounded-full bg-foreground text-background font-signage text-20 font-bold inline-flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60">
                             {sending ? <Loader2 className="w-5 h-5 animate-spin" /> : <BellRing className="w-5 h-5" />} {alert ? 'Cambiar el aviso' : 'Avisarme'}

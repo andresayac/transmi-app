@@ -88,10 +88,12 @@ export interface Arrival {
     routeId: number;
     code: string;
     destination: string;
-    /** Raw label from API, e.g. "Entre 4 y 6 min" / "Servicio llegando" */
+    /** "6 min" / "Llegando" */
     label: string;
-    /** Best-effort minutes (lower bound), 0 = arriving, null = unknown */
+    /** With the traffic there is, rounded down. 0 = arriving, null = unknown */
     minutes: number | null;
+    /** Minutes to the bus of the same route after this one, when it's already on its way */
+    following?: number;
     distanceLabel: string;
     color: string;
     textColor: string;
@@ -125,6 +127,7 @@ export interface LiveBus {
 export interface StopEta {
     vehicleId: number;
     label: string;
+    /** With the traffic there is, rounded down */
     minutes: number;
     distanceM: number;
     occupancy: Occupancy;

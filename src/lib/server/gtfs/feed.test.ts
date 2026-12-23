@@ -9,7 +9,7 @@ const header = bytes(1, message(bytes(1, '2.0'), number(3, MADE_AT)));
 const bus = ({ route = '10979', label = 'KE0292', at = MADE_AT - 34, stop = '53877' } = {}) => bytes(2, message(
     bytes(1, '28292'),
     bytes(4, message(
-        bytes(1, message(bytes(1, `KE4CD0007.6.${route}`), bytes(2, '08:29:00'), bytes(5, route))),
+        bytes(1, message(bytes(1, `KE4CD0007.6.${route}`), bytes(2, '08:29:00'), bytes(3, '20261223'), bytes(5, route))),
         bytes(2, message(float(1, 4.622248), float(2, -74.163193))),
         number(3, 5),
         number(5, at),
@@ -32,7 +32,7 @@ describe('official positions', () => {
     it('reads each bus with its route, its number and the stop it is heading to', () => {
         const { madeAt, buses } = parsePositions(new Uint8Array(message(header, bus(), bus({ route: '10076', label: 'D0175', stop: '73694' }))));
         expect(madeAt).toBe(MADE_AT * 1000);
-        expect(buses.get('10979')).toEqual([{ id: '28292', label: 'KE0292', lat: expect.closeTo(4.622248, 5), lng: expect.closeTo(-74.163193, 5), at: (MADE_AT - 34) * 1000, nextStop: '53877' }]);
+        expect(buses.get('10979')).toEqual([{ id: '28292', label: 'KE0292', lat: expect.closeTo(4.622248, 5), lng: expect.closeTo(-74.163193, 5), at: (MADE_AT - 34) * 1000, nextStop: '53877', startsAt: Date.parse('2026-12-23T08:29:00-05:00') }]);
         // A platform counts as its station
         expect(buses.get('10076')?.[0].nextStop).not.toBe('73694');
     });

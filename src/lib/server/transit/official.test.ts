@@ -10,7 +10,7 @@ const north = [0, 1, 2, 3].map((i) => stop(i, 4.6 + i * STEP, -74.08));
 const south = [4, 5, 6].map((i) => stop(i, 4.6 + (7 - i) * STEP, -74.0795));
 const route = [...north, ...south];
 
-const bus = (lat: number, lng: number, nextStop: string, label = 'T1'): OfficialBus => ({ id: '1', label, lat, lng, at: 0, nextStop });
+const bus = (lat: number, lng: number, nextStop: string, label = 'T1'): OfficialBus => ({ id: '1', label, lat, lng, at: 0, nextStop, startsAt: null });
 
 describe('placeOnRoute', () => {
     it('knows how far along each bus is, and which way it goes', () => {

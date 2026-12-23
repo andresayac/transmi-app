@@ -16,6 +16,12 @@ function minutesText(a: Arrival): string {
     return `${a.minutes} min`;
 }
 
+/** How far it is, and when the one after it comes: worth knowing for a full bus, or one that's leaving */
+function detail(a: Arrival): string {
+    const then = a.following !== undefined && a.following > (a.minutes ?? 0) ? `luego otro en ${a.following} min` : '';
+    return [a.distanceLabel, then].filter(Boolean).join(' · ');
+}
+
 interface ArrivalBoardProps {
     /** Station or stop code, e.g. TM0002 */
     paradero: string;
@@ -112,7 +118,7 @@ export default function ArrivalBoard({ paradero, stopName, title, limit = 6, cla
                                 <RouteBadge code={a.code} color={a.color} size="sm" />
                                 <div className="flex-1 min-w-0">
                                     <FlapText value={a.destination} className="block truncate font-signage text-16 font-medium text-white/90" stagger={12} />
-                                    {!compact && <span className="block text-11 text-white/55 tabular">{a.distanceLabel}</span>}
+                                    {!compact && <span className="block text-11 text-white/55 tabular truncate">{detail(a)}</span>}
                                 </div>
                                 <FlapText
                                     value={minutesText(a)}

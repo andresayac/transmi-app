@@ -3,6 +3,7 @@ import 'server-only';
 import { bodega, UpstreamError, withBackup } from '../upstream';
 import { colorForRouteCode, readableOn } from '@/lib/color';
 import type { Arrival, LiveBus, Occupancy, StopEta } from '@/types/transit';
+import { boardWithRealMinutes, officialArrivals, withRealMinutes } from './coming';
 import { officialLiveBuses, officialStopEtas } from './official';
 
 /**
@@ -78,8 +79,9 @@ interface RawEta {
     destino_limpio: string;
 }
 
-export function getStopEtas(estacion: string, ruta: string, idRuta: string, nombre: string): Promise<StopEta[]> {
-    return withBackup(() => appStopEtas(estacion, ruta, idRuta, nombre), () => officialStopEtas(estacion, ruta, idRuta, nombre));
+export async function getStopEtas(estacion: string, ruta: string, idRuta: string, nombre: string): Promise<StopEta[]> {
+    const etas = await withBackup(() => appStopEtas(estacion, ruta, idRuta, nombre), () => officialStopEtas(estacion, ruta, idRuta, nombre));
+    return withRealMinutes(etas, estacion, ruta);
 }
 
 async function appStopEtas(estacion: string, ruta: string, idRuta: string, nombre: string): Promise<StopEta[]> {
@@ -117,7 +119,11 @@ function minutesFromLabel(label: string): number | null {
     return null;
 }
 
-export async function getArrivals(paradero: string): Promise<Arrival[]> {
+export function getArrivals(paradero: string): Promise<Arrival[]> {
+    return withBackup(async () => boardWithRealMinutes(await appArrivals(paradero), paradero), () => officialArrivals(paradero));
+}
+
+async function appArrivals(paradero: string): Promise<Arrival[]> {
     const data = await liveList<RawArrival>('paradero/buses', { paradero });
     return data
         .map((a) => {
