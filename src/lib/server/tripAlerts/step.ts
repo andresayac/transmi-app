@@ -1,5 +1,6 @@
 import { haversine, projectOnPath, type LatLng } from '@/lib/geo';
 import { alertTag, type AlertTrip, type AlertUpdate } from '@/lib/tripAlerts';
+import type { PushMessage } from '../push';
 
 /** What the server knows about a trip it watches. */
 export interface WatchState {
@@ -24,11 +25,6 @@ export interface WatchState {
     done: boolean;
 }
 
-export interface PushMessage {
-    title: string;
-    body: string;
-    tag: string;
-}
 
 /** Without news from the phone for this long, it's frozen in the background: the server takes over */
 export const PHONE_STALE_MS = 75 * 1000;

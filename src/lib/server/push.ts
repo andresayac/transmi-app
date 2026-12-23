@@ -1,12 +1,16 @@
 import 'server-only';
 
 import webpush from 'web-push';
-import { dataPath, readJson, writeJson } from '../dataDir';
-import type { PushMessage } from './step';
+import { z } from 'zod/v4';
+import { dataPath, readJson, writeJson } from './dataDir';
 
-export interface PushTarget {
-    endpoint: string;
-    keys: { p256dh: string; auth: string };
+export interface PushMessage {
+    title: string;
+    body: string;
+    /** A message replaces the one before with the same tag */
+    tag: string;
+    /** What the tap opens: the trip, unless it says otherwise */
+    url?: string;
 }
 
 interface VapidKeys {
@@ -50,6 +54,14 @@ export function isPushEndpoint(url: string): boolean {
     }
 }
 
+/** A phone's subscription, as its browser gives it. */
+export const subscriptionSchema = z.object({
+    endpoint: z.string().max(1000).refine(isPushEndpoint),
+    keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+});
+
+export type PushTarget = z.infer<typeof subscriptionSchema>;
+
 /** Contact the push services can reach: VAPID_SUBJECT, else the site's own https address. */
 function subject(origin: string | undefined): string {
     if (process.env.VAPID_SUBJECT) return process.env.VAPID_SUBJECT;
@@ -57,11 +69,11 @@ function subject(origin: string | undefined): string {
     return 'mailto:avisos@transmi.invalid';
 }
 
-/** "gone": the phone unsubscribed (or uninstalled): stop watching that trip. */
+/** "gone": the phone unsubscribed (or uninstalled): stop watching for it. */
 export async function sendPush(target: PushTarget, message: PushMessage, origin: string | undefined): Promise<'sent' | 'gone' | 'failed'> {
     const { publicKey, privateKey } = await vapidKeys();
     try {
-        await webpush.sendNotification(target, JSON.stringify({ ...message, url: '/viaje' }), {
+        await webpush.sendNotification(target, JSON.stringify({ url: '/viaje', ...message }), {
             vapidDetails: { subject: subject(origin), publicKey, privateKey },
             // A "get off" that arrives minutes late is worse than none
             TTL: 120,

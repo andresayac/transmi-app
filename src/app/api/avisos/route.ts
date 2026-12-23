@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSchema, createWatch } from '@/lib/server/tripAlerts/store';
-import { vapidKeys } from '@/lib/server/tripAlerts/push';
+import { vapidKeys } from '@/lib/server/push';
 import { rateLimit, tooMany } from '@/lib/server/rateLimit';
 
 export const runtime = 'nodejs';

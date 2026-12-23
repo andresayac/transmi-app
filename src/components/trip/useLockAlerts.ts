@@ -1,14 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppStore, type ActiveTrip } from '@/stores/app';
 import { api, ApiError } from '@/lib/api';
 import { buildAlertTrip, type AlertUpdate } from '@/lib/tripAlerts';
-import { pushSubscription, pushSupport } from '@/lib/pwa';
+import { pushSubscription } from '@/lib/pwa';
+import { usePush } from '@/hooks/usePush';
 
 const HEARTBEAT_MS = 30000;
 
-const noopSubscribe = () => () => undefined;
 
 export type LockAlertsStatus =
     | 'unsupported'
@@ -43,8 +43,7 @@ export function useLockAlerts(trip: ActiveTrip, active: boolean, progress: Progr
     const enabled = useAppStore((s) => s.settings.lockAlerts);
     const updateSettings = useAppStore((s) => s.updateSettings);
     const setTripAlerts = useAppStore((s) => s.setTripAlerts);
-    const support = useSyncExternalStore(noopSubscribe, pushSupport, () => 'unsupported' as const);
-    const [permission, setPermission] = useState<NotificationPermission | null>(() => (typeof Notification === 'undefined' ? null : Notification.permission));
+    const { support, permission, allow } = usePush();
     const [failed, setFailed] = useState(false);
 
     const latest = useRef(progress);
@@ -130,14 +129,9 @@ export function useLockAlerts(trip: ActiveTrip, active: boolean, progress: Progr
         reportRef.current?.();
     }, []);
 
-    /** From a tap: ask for notifications, subscribe, and turn the setting on. */
+    /** From a tap: ask for notifications, subscribe, and turn the setting on. Registering the trip happens above. */
     const enable = async () => {
-        if (support !== 'ok') return;
-        const result = Notification.permission === 'default' ? await Notification.requestPermission().catch(() => 'denied' as const) : Notification.permission;
-        setPermission(result);
-        if (result !== 'granted') return;
-        // Subscribing inside the tap keeps iPhone happy; registering the trip happens above
-        await pushSubscription().catch(() => undefined);
+        if (!(await allow())) return;
         setFailed(false);
         updateSettings({ lockAlerts: true });
     };

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Briefcase, ChevronRight, House, MapPin, Navigation, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
@@ -17,8 +17,8 @@ import { ROUTE_COLORS } from '@/utils/constants';
 import type { PlanPlace } from '@/types/transit';
 import { cn } from '@/lib/utils';
 import { phoneAsksToSaveData, useDataSaver } from '@/lib/dataSaver';
-import { pushSubscription, pushSupport } from '@/lib/pwa';
 import { useInstall } from '@/hooks/useInstall';
+import { usePush } from '@/hooks/usePush';
 
 function timeAgo(dateStr: string): string {
     const d = new Date(dateStr);
@@ -45,29 +45,16 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (on:
     );
 }
 
-const noopSubscribe = () => () => undefined;
 
 /** Alerts with TransMi closed: needs notification permission (asked on the tap) and, on iPhone, the installed app. */
 function LockAlertsRow() {
     const on = useAppStore((s) => s.settings.lockAlerts);
     const updateSettings = useAppStore((s) => s.updateSettings);
-    const support = useSyncExternalStore(noopSubscribe, pushSupport, () => 'unsupported' as const);
-    const [blocked, setBlocked] = useState(false);
-    const denied = support === 'ok' && (blocked || Notification.permission === 'denied');
+    const { support, denied, allow } = usePush();
 
     const toggle = async (next: boolean) => {
-        if (!next) {
-            updateSettings({ lockAlerts: false });
-            return;
-        }
-        if (support !== 'ok') return;
-        const permission = Notification.permission === 'default' ? await Notification.requestPermission().catch(() => 'denied' as const) : Notification.permission;
-        if (permission !== 'granted') {
-            setBlocked(true);
-            return;
-        }
-        await pushSubscription().catch(() => undefined);
-        updateSettings({ lockAlerts: true });
+        if (!next) updateSettings({ lockAlerts: false });
+        else if (await allow()) updateSettings({ lockAlerts: true });
     };
 
     const hint = support === 'install'
