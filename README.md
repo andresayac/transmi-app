@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/MCP-Claude_·_ChatGPT_·_Gemini-D97757" alt="MCP" />
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss" alt="Tailwind" />
-  <img src="https://img.shields.io/badge/pruebas-272_con_Vitest-6E9F18?logo=vitest" alt="272 pruebas con Vitest" />
+  <img src="https://img.shields.io/badge/pruebas-311_con_Vitest-6E9F18?logo=vitest" alt="311 pruebas con Vitest" />
 </p>
 
 <p align="center">
@@ -46,8 +46,8 @@ El proyecto prueba ideas concretas. Una app web, sin tienda de aplicaciones, pue
 |---|---|---|
 | ¿Puede una app web avisarte antes de tu parada con el teléfono bloqueado? | El teléfono congela las apps web en segundo plano, así que el **servidor sigue el bus en que vas** con los datos en vivo y te envía una notificación push antes de bajarte | [Modo viaje](#️-modo-viaje-viaje) |
 | ¿Se puede compartir un viaje en vivo sin compartir tu ubicación? | El teléfono reconoce en qué bus vas (dos lecturas seguidas a menos de 150 m de un bus de la ruta) y el enlace **sigue a ese bus**, no a tu celular | [Sigue mi viaje](#️-modo-viaje-viaje) |
-| ¿Qué cambia cuando un asistente de IA consulta datos reales en lugar de responder de memoria? | Un agente con **16 herramientas** sobre los datos en vivo responde con tarjetas que se pueden usar: itinerarios que se inician con un toque y tableros de llegadas | [Asistente](#-asistente-con-ia-asistente) |
-| ¿Pueden los asistentes que la gente ya usa consultar el transporte de una ciudad? | Las mismas herramientas expuestas como **servidor MCP**, sin cuenta ni clave, para Claude, ChatGPT, Gemini y cualquier cliente MCP | [Servidor MCP](#-transmi-en-tu-ia-servidor-mcp) |
+| ¿Qué cambia cuando un asistente de IA consulta datos reales en lugar de responder de memoria? | Un agente con **18 herramientas** sobre los datos en vivo responde con tarjetas que se pueden usar: itinerarios que se inician con un toque, tableros de llegadas y avisos de bus listos para activar | [Asistente](#-asistente-con-ia-asistente) |
+| ¿Pueden los asistentes que la gente ya usa consultar el transporte de una ciudad? | Las mismas herramientas de consulta expuestas como **servidor MCP**, sin cuenta ni clave, para Claude, ChatGPT, Gemini y cualquier cliente MCP | [Servidor MCP](#-transmi-en-tu-ia-servidor-mcp) |
 | ¿Cómo diseñar para planes prepago, teléfonos lentos y personas con baja visión? | Ahorro de datos (mapas bajo pedido, la mitad de consultas), tamaño de letra y más contraste | [Para todos los días](#-para-todos-los-días) |
 | ¿Cómo se ve un sistema de transporte con señalética clara y color con significado? | Interfaz monocroma donde el único color viene de los datos: troncales, rutas y ocupación | [Diseño](#-diseño) |
 
@@ -91,7 +91,7 @@ flowchart LR
     subgraph Servidor["Next.js 16 · rutas API"]
         AS["/api/asistente<br/>agente en streaming"]
         MCP["/api/mcp<br/>MCP · Streamable HTTP"]
-        TOOLS["16 herramientas<br/>de solo lectura"]
+        TOOLS["16 herramientas de consulta<br/>+ 2 solo en la app"]
         DATA["Capa de datos<br/>normaliza y cachea"]
         LIVE["Avisos push y<br/>Sigue mi viaje"]
     end
@@ -101,6 +101,7 @@ flowchart LR
         OTP["Planeador oficial<br/>OpenTripPlanner"]
         OSM["Photon · OpenStreetMap"]
         METEO["Open-Meteo"]
+        BICI["Bicis públicas<br/>GBFS"]
         LLM["Proveedor de IA<br/>compatible con OpenAI"]
         TTS["Voces neuronales<br/>de Edge"]
     end
@@ -118,14 +119,15 @@ flowchart LR
     DATA --> OTP
     DATA --> OSM
     DATA --> METEO
+    DATA --> BICI
     DATA --> TTS
 ```
 
-- **Un solo conjunto de herramientas**: el asistente de la app y el servidor MCP usan las mismas 16 herramientas ([`src/lib/server/assistant/tools.ts`](src/lib/server/assistant/tools.ts)); un cambio en una llega a los dos.
+- **Un solo conjunto de herramientas**: el asistente de la app y el servidor MCP usan las mismas 16 herramientas de consulta ([`src/lib/server/assistant/tools.ts`](src/lib/server/assistant/tools.ts)); un cambio en una llega a los dos. El asistente tiene dos más, para dejar listo un lugar o un aviso de bus en tu teléfono.
 - **La capa de datos** normaliza las respuestas de los servicios en vivo (ocupación, rumbo, horarios) y las cachea por tiempo, para no consultar dos veces lo mismo.
 - **Minutos con el tráfico que hay**: TransMilenio calcula la llegada a 35 km/h, siempre. TransMi mira cómo avanzan todos los buses de la ciudad en los datos abiertos y cuenta con lo que se están demorando en las calles que faltan ([`src/lib/server/gtfs/pace.ts`](src/lib/server/gtfs/pace.ts)).
 - **Dos fuentes para los buses**: si el servicio en vivo falla o tarda más de 4 segundos, la posición, la llegada y el tablero de cada estación salen de los [datos abiertos oficiales de TransMilenio](https://gtfs.transmilenio.gov.co/manifest.json) (GTFS Realtime, sin clave). Son los mismos buses, con el mismo número; solo falta qué tan llenos van ([`src/lib/server/transit/official.ts`](src/lib/server/transit/official.ts)).
-- **Tus datos viven en tu teléfono**: lugares, viajes, rutina, ajustes y tarjeta se guardan en el navegador. De lo tuyo, el servidor solo guarda los viajes que compartes y los avisos activos.
+- **Tus datos viven en tu teléfono**: lugares, viajes, rutina, ajustes y tarjeta se guardan en el navegador. De lo tuyo, el servidor solo guarda los viajes que compartes y los avisos activos. Para cambiar de teléfono, los datos viajan cifrados con un código que el servidor no conoce ([`src/lib/transfer.ts`](src/lib/transfer.ts)).
 - **El mapa** usa Mapbox (estilo Standard en 3D). Sin token, o si Mapbox lo rechaza, cambia solo a OpenFreeMap dibujado con MapLibre, que no necesita clave.
 
 ---
@@ -137,7 +139,7 @@ flowchart LR
 - **Mis paradas**: fija las estaciones que usas a diario y mira sus llegadas en vivo apenas abres la app
 - **Instalar TransMi**: aviso en el celular para tenerla en la pantalla de inicio, y una página (`/instalar`) con los pasos de cada teléfono y navegador, lista para compartir
 - **¿A dónde vas?**: un toque para planear, con accesos a Casa, Trabajo, lugares guardados y recientes
-- **Cerca de ti**: la estación de **TransMilenio** o el paradero del **SITP** más cercano (eliges cuál; recuerda tu elección) con un **tablero de llegadas en vivo** (animación tipo split-flap), y los otros paraderos a pocos pasos, como el del otro lado de la calle
+- **Cerca de ti**: la estación de **TransMilenio** o el paradero del **SITP** más cercano (eliges cuál; recuerda tu elección) con un **tablero de llegadas en vivo** (animación tipo split-flap) que dice **qué tan lleno viene** cada bus y si el siguiente trae más espacio, y los otros paraderos a pocos pasos, como el del otro lado de la calle
 - **Avísame cuando venga mi bus**: toca la campana de una ruta en su estación o paradero, elige 5, 10 o 15 minutos y cierra TransMi. El servidor mira los buses que van llegando y te envía una **notificación push**. Los avisos activos se ven y se quitan aquí
 - **Tus rutas**, con aviso cuando una tiene un **desvío** reportado; cada una abre su página
 - **Clima** de Bogotá con aviso de **"lluvia en ~N min"**
@@ -148,7 +150,8 @@ flowchart LR
 - Itinerarios del planeador oficial (OpenTripPlanner) con barra de tramos proporcional al tiempo, transbordos, caminata y **tarifa**
 - **Salir ahora, salir a las… o llegar a las…**: el planeador oficial solo sabe de salidas, así que TransMi prueba varias y deja las que llegan a tiempo, primero la que sale más tarde
 - Las opciones que empiezan con el mismo bus van juntas, y quedan a la vista las que ganan en algo: **Llega primero / Menos transbordos / Menos caminata**
-- Los **dos próximos buses** en la estación o el paradero donde te subes
+- Los **dos próximos buses** en la estación o el paradero donde te subes, y qué tan llenos vienen
+- **Bici pública** cuando una caminata es larga: si hay bicis cerca, espacio donde dejarla y te ahorra tiempo, te dice en qué estación tomarla y en cuál dejarla
 - **De noche**: avisa cuando un bus es de los últimos del día y, si ya no hay servicio, muestra los primeros viajes de la mañana
 - Detalle con mapa, paso a paso y paradas intermedias
 - **Desvíos**: te dice si el bus de una opción va por un tramo con desvío, y si puede no parar donde te subes o te bajas
@@ -158,6 +161,7 @@ flowchart LR
 - **Despiértame**: vibración, sonido, voz y notificación N paradas antes de bajarte (las frases se sintetizan por adelantado para sonar al instante)
 - **Avisos con la app cerrada**: el teléfono congela las apps web en segundo plano, así que el servidor sigue **el bus en que vas** (datos en vivo de TransMilenio, nunca tu ubicación) y te envía una **notificación push** antes de tu parada y al llegar, con el siguiente paso si haces transbordo. Basta con tener TransMi abierta hasta que reconozca tu bus; si no lo reconoce, avisa una vez según el tiempo estimado. En iPhone requiere TransMi instalada en la pantalla de inicio (iOS 16.4+)
 - **Sigue mi viaje**: comparte un **enlace corto** (`/sigue/Xk3a9Qz2Lp`) por la app que quieras; quien lo abre ve **tu bus moviéndose en vivo**, tu hora de llegada y **el siguiente bus si haces transbordo**. Se sigue al bus (datos en vivo de TransMilenio), nunca la ubicación de tu celular: el teléfono solo informa en qué tramo y en qué bus vas. Los viajes se guardan como archivos en `.data/` (configurable con `DATA_DIR`) y se borran a los 3 días
+- **Contacto de confianza**: guarda en tu teléfono el número de una persona y cada viaje empieza con un **WhatsApp listo** para ella, con el enlace para seguirte; al llegar, otro para decirle que ya llegaste. Tú los envías con un toque, y la otra persona no instala nada
 - Pantalla siempre encendida (Wake Lock) y modo simulación (`/viaje?demo=1`) para probar sin moverse
 
 ### 🗺️ Mapa en vivo (`/mapa`)
@@ -169,11 +173,12 @@ flowchart LR
 ### ✨ Asistente con IA (`/asistente`)
 - Conversación en español con **cualquier proveedor compatible con el estándar de chat completions** (Groq, Xiaomi MiMo, OpenRouter, DeepSeek, Ollama…) y herramientas sobre los datos reales: buscar lugares, planear viajes, rutas (también por estación), troncales, zonas del SITP, llegadas, buses en vivo, saldo TuLlave, recargas abiertas ahora, viajes compartidos, desvíos, clima y tarifa
 - Respuestas con **tarjetas interactivas** (itinerarios que se inician con un toque, tableros de llegadas, rutas)
+- **También te deja cosas listas**: guardar un lugar ("guarda esta dirección como mi trabajo") o avisarte cuando venga un bus. No cambia nada por su cuenta: tú lo confirmas con un toque
 - **Dictado por voz** (es-CO) y lectura en voz alta con voces neuronales
 - Se queda en el tema: además de las instrucciones del modelo, un filtro corta cualquier respuesta que no sea sobre moverse por Bogotá (p. ej. código)
 
 ### 🔌 Conéctala a tu IA
-- Las mismas herramientas del asistente, como **servidor MCP** para Claude, ChatGPT, Gemini y otros clientes. Detalles en [TransMi en tu IA](#-transmi-en-tu-ia-servidor-mcp)
+- Las herramientas de consulta del asistente, como **servidor MCP** para Claude, ChatGPT, Gemini y otros clientes. Detalles en [TransMi en tu IA](#-transmi-en-tu-ia-servidor-mcp)
 
 ### 🔍 Explorar (`/explorar`)
 - **Una sola búsqueda** para rutas, estaciones y paraderos, por código o por nombre. Las 1.236 rutas llegan en una descarga de 27 KB, así que responde mientras escribes
@@ -184,7 +189,8 @@ flowchart LR
 
 ### ⭐ Guardados (`/favoritos`) y ⚙️ Ajustes (`/ajustes`)
 - Casa, Trabajo y lugares propios, que puedes editar y ordenar; rutas guardadas; estadísticas de **tu movilidad** (viajes, horas, km, CO₂ evitado estimado)
-- Tema, tamaño de letra, contraste, luz del mapa, alarma, **voz** (Ava, Emma, Andrew o Brian, con muestra), ahorro de datos y avisos con la app cerrada
+- Tema, tamaño de letra, contraste, luz del mapa, alarma, **voz** (Ava, Emma, Andrew o Brian, con muestra), ahorro de datos, contacto de confianza y avisos con la app cerrada
+- **Pasar tus datos a otro teléfono** (`/pasar`) con un código QR o de 12 letras y números, sin crear una cuenta, y **borrar todo** lo que TransMi guarda en este
 
 ### 🎨 Diseño
 - **Monocromo + color con significado**: la interfaz es negra y blanca; el único color viene de los datos (colores de troncales y rutas, ocupación)
@@ -195,6 +201,7 @@ flowchart LR
 
 ### 📶 Para todos los días
 - **Ahorro de datos** (se activa solo si el teléfono lo pide): mapas planos y bajo pedido (mientras tanto, un **esquema del recorrido dibujado sin descargar nada**), datos en vivo con la mitad de consultas y avisos con la voz del teléfono. El catálogo de 7.400 paradas se guarda un mes en el teléfono
+- **Horarios sin señal**: los de todas las rutas, y también las paradas de las que tienes guardadas
 - **Tamaño de letra** (Normal, Grande, Muy grande) y **Más contraste**; la app sigue además el tamaño de letra y el contraste del teléfono
 - **Festivos de Colombia** calculados en el teléfono (Ley Emiliani y Semana Santa): horarios de rutas, rutina y puntos de recarga usan el horario de domingos y festivos
 
@@ -257,17 +264,20 @@ La pantalla **`/conectar`** (enlazada desde Ajustes y el asistente) explica los 
 ## 🔒 Privacidad y decisiones de diseño
 
 - **Se sigue al bus, no al teléfono.** Para *Sigue mi viaje* y los avisos con la app cerrada, el teléfono solo informa en qué tramo y en qué bus vas; la posición que ven los demás es la del bus, con los datos en vivo de TransMilenio. El enlace tampoco dice de dónde saliste: solo lleva lo que falta del viaje.
+- **Tus datos cambian de teléfono sin que el servidor los lea.** Se cifran en tu navegador (AES-GCM) con una clave que sale del código, y el servidor solo recibe el paquete cerrado y un nombre derivado: lo tiene en memoria, nunca en disco, hasta que el otro teléfono lo recoge o pasan 15 minutos.
+- **TransMi no le escribe a nadie.** El contacto de confianza se guarda solo en tu teléfono, y el mensaje sale de tu WhatsApp cuando tú lo envías. Con un contacto elegido, el enlace de *Sigue mi viaje* se crea al empezar cada viaje, para que esté listo.
 - **La rutina se calcula en el teléfono.** "Tu rutina" adivina a dónde vas con tus viajes terminados y tu Casa/Trabajo, sin enviar tu historial a ningún servidor.
 - **Lo que guarda el servidor dura poco.** Los viajes compartidos se borran a los 3 días, y los avisos al terminar el viaje. Un aviso de bus se borra apenas llega (o a las 2 horas): solo guarda la parada, la ruta y la suscripción de tu teléfono, nunca tu ubicación.
-- **Hay límites por dirección IP** (cada 10 minutos) donde una persona o un script podrían gastar los créditos de la IA, probar números de tarjeta o llenar el disco: 30 preguntas al asistente, 20 consultas de saldo, 150 frases de voz, 300 viajes planeados, 40 avisos de bus (3 activos por teléfono) y 30 enlaces o avisos de viaje. El servidor MCP admite 600 solicitudes, y 30 saldos.
+- **Hay límites por dirección IP** (cada 10 minutos) donde una persona o un script podrían gastar los créditos de la IA, probar números de tarjeta o llenar el disco: 30 preguntas al asistente, 20 consultas de saldo, 150 frases de voz, 300 viajes planeados, 40 avisos de bus (3 activos por teléfono), 30 enlaces o avisos de viaje y 20 códigos para pasar datos. El servidor MCP admite 600 solicitudes, y 30 saldos.
+- **El asistente no cambia nada solo.** Guardar un lugar o pedir un aviso siempre termina en un botón que tocas tú. De tus lugares guardados solo recibe Casa, Trabajo y los que nombras en la conversación.
 - **El asistente no se sale del tema**, y las herramientas MCP son de solo lectura y no conocen la ubicación de quien pregunta.
 
 ---
 
 ## 🧪 Cómo se construyó y se probó
 
-- **272 pruebas con Vitest** en 37 archivos sobre la lógica que no se ve: horas reales de salida y llegada, minutos según el tráfico, "llegar a las…", último bus, servicio después de la medianoche, rutina, saldo y viajes que alcanzan, festivos, ahorro de datos, datos en vivo vencidos, dirección de los buses, geometría, enlaces compartidos, viajes olvidados, avisos push, avisos de bus, los datos abiertos oficiales, desvíos, límites por persona, instalación según el teléfono, fallos de conexión, el servidor MCP y el alcance del asistente (`pnpm test`).
-- **26 pruebas de punta a punta con Playwright**, cada una en teléfono y en computador, sobre la app compilada: planear un viaje, también con hora de llegada o de noche, recorrerlo parada por parada con avisos y transbordo, reconocer el bus, compartirlo, recargar a mitad de camino, pedir y quitar un aviso de bus, buscar y comparar rutas, ir de una troncal a su estación y a sus rutas, editar los lugares guardados, y lo que se ve cuando algo falla (`pnpm test:e2e`). Las respuestas de TransMilenio son fijas, así que no dependen de los servicios en vivo.
+- **311 pruebas con Vitest** en 46 archivos sobre la lógica que no se ve: horas reales de salida y llegada, minutos según el tráfico, "llegar a las…", último bus, servicio después de la medianoche, rutina, saldo y viajes que alcanzan, festivos, ahorro de datos, datos en vivo vencidos, dirección de los buses, geometría, enlaces compartidos, viajes olvidados, avisos push, avisos de bus, los datos abiertos oficiales, desvíos, límites por persona, qué tan llenos vienen los buses, cuándo conviene la bici, el paso de tus datos a otro teléfono, el contacto de confianza, instalación según el teléfono, fallos de conexión, el servidor MCP y el alcance del asistente (`pnpm test`).
+- **35 pruebas de punta a punta con Playwright**, cada una en teléfono y en computador, sobre la app compilada: planear un viaje, también con hora de llegada o de noche, recorrerlo parada por parada con avisos y transbordo, reconocer el bus, compartirlo, recargar a mitad de camino, pedir y quitar un aviso de bus, buscar y comparar rutas, ir de una troncal a su estación y a sus rutas, editar los lugares guardados, pasar los datos a otro teléfono y borrarlos, ver una ruta sin señal, dejarle listo el mensaje al contacto de confianza, confirmar lo que propone el asistente, y lo que se ve cuando algo falla (`pnpm test:e2e`). Las respuestas de TransMilenio son fijas, así que no dependen de los servicios en vivo.
 - **Revisión automática en GitHub Actions** en cada cambio: estilo, tipos, pruebas, compilación e imagen de Docker.
 - **Modo simulación** (`/viaje?demo=1`) para recorrer un viaje completo sin moverse, con avisos y voz.
 - **`GET /api/asistente?probar=1`** verifica la conexión con el proveedor de IA y que el modelo sepa llamar herramientas.
@@ -280,6 +290,8 @@ La pantalla **`/conectar`** (enlazada desde Ajustes y el asistente) explica los 
 - **Fuentes no garantizadas**: los datos en vivo vienen de los servicios que usa la app oficial. No son una API pública con garantías, así que pueden cambiar o dejar de responder. Fuera de Colombia se necesita un proxy (`PROXY_BASE`). La posición y la llegada de los buses tienen respaldo en los datos abiertos; el planeador, el saldo y los puntos de recarga no.
 - **Los minutos son una estimación**: un miércoles entre las 9:30 y las 10:20 a. m. comparamos lo que decíamos con lo que hicieron unos 5.500 buses. A 1,2 km de la parada el error mediano fue de 0,9 min; a 35 km/h, como los calcula TransMilenio, 2,0 en las troncales y 2,9 en el SITP. A 4 km sube a 1,4 y 1,8, y hasta uno de cada cinco buses llegó más de 2 minutos antes de lo dicho. No lo hemos medido en hora pico, de noche ni con lluvia.
 - **Los horarios son del inicio de la ruta**: TransMilenio publica a qué hora salen el primer y el último bus, no cuándo pasan por cada parada.
+- **No todos los buses dicen qué tan llenos vienen**: el 23 de diciembre de 2026 a las 11 a. m., en 11 rutas, lo decían 79 de 94. Los demás salen sin ese dato.
+- **La bici es un cálculo aproximado**: a 12 km/h y con las bicis que hay en ese momento. Cuando llegues a la estación pueden haber cambiado.
 - **No se ven todos los desvíos**: los avisos oficiales nombran una ruta que no pasa por las paradas del desvío, así que TransMi la deduce por las paradas y solo lo muestra cuando queda una posible. El 23 de diciembre de 2026 fueron 9 de 14.
 - **El GPS de los buses llega con unos segundos de retraso**, por eso reconocer tu bus exige dos lecturas seguidas cerca de él.
 - **El asistente depende del modelo**: con destinos sin una ruta directa (por ejemplo, Monserrate) puede tardar o proponer primero una opción poco útil.
@@ -305,6 +317,8 @@ La pantalla **`/conectar`** (enlazada desde Ajustes y el asistente) explica los 
 | **Open-Meteo / Photon** | Clima y búsqueda de lugares sin clave |
 | **@andresaya/edge-tts** | Voces neuronales de Microsoft Edge (multilingües, en español de Colombia) servidas por `/api/voz` con caché |
 | **GTFS y GTFS Realtime** | Datos abiertos de TransMilenio: respaldo de los buses en vivo y desvíos |
+| **GBFS** | Datos abiertos de las bicis públicas de Bogotá: bicis y espacios de cada estación |
+| **uqr** | El código QR para pasar tus datos, dibujado en el teléfono |
 | **web-push** | Notificaciones push con la app cerrada |
 | **Vitest · Playwright** | Pruebas de la lógica y de punta a punta |
 
@@ -323,7 +337,8 @@ src/
 │   ├── explorar/             # Buscar rutas, estaciones y paraderos
 │   ├── ruta/  estacion/  troncal/  zona/   # La página de cada una
 │   ├── favoritos/            # Guardados y tu movilidad
-│   ├── ajustes/              # Tema, letra, voz, avisos, ahorro de datos
+│   ├── ajustes/              # Tema, letra, voz, avisos, ahorro de datos, tus datos
+│   ├── pasar/                # Pasar tus datos a otro teléfono
 │   ├── conectar/             # Cómo usar TransMi desde Claude, ChatGPT o Gemini (MCP)
 │   ├── instalar/             # Cómo instalarla en cada teléfono y navegador
 │   ├── offline/              # Lo que se abre sin conexión cuando una pantalla necesita internet
@@ -341,6 +356,8 @@ src/
 │       ├── troncales/  zonas/  estaciones/   # Catálogo para Explorar
 │       ├── puntos/           # Puntos de recarga y personalización
 │       ├── clima/  info/     # Clima y tarifa
+│       ├── bicis/            # Hacer una caminata en bici pública
+│       ├── pasar/            # Datos cifrados que van de un teléfono a otro
 │       ├── sigue/            # Enlaces cortos de "Sigue mi viaje"
 │       ├── avisos/           # Avisos push con la app cerrada: tu parada y (bus/) el bus que esperas
 │       ├── desvios/          # Desvíos reportados, por ruta
@@ -359,6 +376,7 @@ src/
 │   │   ├── gtfs/             # Datos abiertos oficiales: posiciones, velocidad de las calles, desvíos y catálogo
 │   │   └── assistant/  tripAlerts/  busAlerts/   # Asistente y MCP, avisos push
 │   ├── api.ts                # Cómo piden datos todas las pantallas
+│   ├── transfer.ts  wipe.ts  # Pasar tus datos a otro teléfono, o borrarlos
 │   ├── geo.ts  schedule.ts  color.ts  mapbox.ts
 ├── services/                 # Catálogos que se guardan en el teléfono
 ├── stores/app.ts             # Estado persistente
@@ -430,7 +448,7 @@ Para verificar la conexión y que el modelo llame herramientas: `GET /api/asiste
 #### TransMi como app instalada
 
 - **Necesita HTTPS** (o `localhost`) y una compilación de producción: con `pnpm dev` el service worker se quita para no servir código viejo.
-- **Abre sin señal**: Inicio, tu viaje, Planear, Explorar, Guardados y Ajustes quedan guardados en el teléfono. Los buses en vivo, el mapa y los viajes nuevos sí necesitan internet.
+- **Abre sin señal**: Inicio, tu viaje, Planear, Explorar, Guardados y Ajustes quedan guardados en el teléfono. También la página de cualquier ruta con su horario, y las paradas de las que tienes guardadas. Los buses en vivo, el mapa y los viajes nuevos sí necesitan internet.
 - **Versiones nuevas**: al publicar, quien tenga la app abierta ve “Hay una versión nueva · Actualizar” en Inicio, Guardados o Ajustes, nunca en medio de un viaje. Si no la toca, se actualiza al cerrar y volver a abrir.
 - Si usas una CDN, `/sw.js` no debe quedar en su caché: la app lo entrega con `Cache-Control: no-cache`.
 
