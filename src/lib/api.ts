@@ -7,7 +7,7 @@ export class ApiError extends Error {
 }
 
 interface ApiInit {
-    method?: 'POST' | 'PUT';
+    method?: 'POST' | 'PUT' | 'DELETE';
     /** Sent as JSON */
     body?: unknown;
     /** Aborting it rejects with an AbortError, never with an ApiError */

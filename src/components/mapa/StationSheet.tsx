@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Check, ChevronRight, Navigation, X } from 'lucide-react';
+import { Check, Navigation, X } from 'lucide-react';
 import BottomSheet from '@/components/ui/BottomSheet';
 import PinStopButton from '@/components/transit/PinStopButton';
 import ArrivalBoard from '@/components/transit/ArrivalBoard';
+import BusAlertButton from '@/components/transit/BusAlertButton';
 import RouteBadge from '@/components/transit/RouteBadge';
 import { getStopRoutes } from '@/services/transmilenio';
 import { formatClock, isActiveNow } from '@/lib/schedule';
@@ -98,6 +99,7 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
             <div className="px-4 pb-28 space-y-5">
                 <ArrivalBoard
                     paradero={station.codigo}
+                    stopName={station.nombre}
                     title="Próximas llegadas"
                     limit={8}
                     onSelect={status === 'ready' && rutas.length ? openArrival : undefined}
@@ -105,7 +107,7 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
 
                 <section>
                     <h3 className="font-signage text-19 font-bold mb-1">Rutas que paran aquí</h3>
-                    <p className="text-12 text-muted-foreground mb-2">Marca varias para comparar sus buses en vivo, o toca una para ver su recorrido.</p>
+                    <p className="text-12 text-muted-foreground mb-2">Marca varias para comparar sus buses en vivo, toca una para ver su recorrido, o usa la campana para que te avisemos cuando venga.</p>
 
                     {status === 'loading' && (
                         <div className="space-y-2" aria-hidden>
@@ -148,8 +150,10 @@ export default function StationSheet({ station, onClose, onOpenRoute, onViewMany
                                                 {(r.horarios?.data || []).map((h) => `${h.convencion} ${formatClock(h.hora_inicio)}–${formatClock(h.hora_fin)}`).join(' · ') || r.tipoServicio}
                                             </span>
                                         </span>
-                                        <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
                                     </button>
+                                    {active !== false && (
+                                        <BusAlertButton stop={{ code: station.codigo, name: station.nombre }} route={{ code: r.codigo, name: r.nombre, color: r.color }} />
+                                    )}
                                 </li>
                             );
                         })}

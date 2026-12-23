@@ -135,7 +135,7 @@ self.addEventListener('message', (event) => {
 
 // ─── Notifications ──────────────────────────────────────
 
-// Trip alerts from TransMi's server while the app is closed (see lib/tripAlerts.ts)
+// Alerts from TransMi's server while the app is closed (see lib/tripAlerts.ts and lib/busAlerts.ts)
 self.addEventListener('push', (event) => {
     let data = {};
     try {
@@ -164,7 +164,7 @@ self.addEventListener('notificationclick', (event) => {
     event.waitUntil((async () => {
         const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
         const at = (client) => new URL(client.url).pathname;
-        const there = windows.find((client) => at(client) === target);
+        const there = windows.find((client) => at(client) === target || at(client) + new URL(client.url).search === target);
         if (there) return there.focus();
         // Someone else's trip open in another tab isn't TransMi "where it was left"
         const open = windows.find((client) => !at(client).startsWith('/sigue'));

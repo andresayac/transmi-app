@@ -5,6 +5,7 @@ import { RefreshCw } from 'lucide-react';
 import { useLiveData } from '@/hooks/useLiveData';
 import { bogotaClock } from '@/lib/schedule';
 import type { Arrival, ArrivalsResponse } from '@/types/transit';
+import BusAlertButton from './BusAlertButton';
 import RouteBadge from './RouteBadge';
 import FlapText from './FlapText';
 import { cn } from '@/lib/utils';
@@ -18,6 +19,8 @@ function minutesText(a: Arrival): string {
 interface ArrivalBoardProps {
     /** Station or stop code, e.g. TM0002 */
     paradero: string;
+    /** Name of the stop: with it, each bus has a bell ("avísame cuando venga") */
+    stopName?: string;
     title?: string;
     limit?: number;
     className?: string;
@@ -32,7 +35,7 @@ interface ArrivalBoardProps {
  * Live departures board for a station. Always dark — it's a piece of station
  * furniture, not a card — with split-flap transitions when times change.
  */
-export default function ArrivalBoard({ paradero, title, limit = 6, className, onSelect, compact, highlight }: ArrivalBoardProps) {
+export default function ArrivalBoard({ paradero, stopName, title, limit = 6, className, onSelect, compact, highlight }: ArrivalBoardProps) {
     const wanted = highlight?.trim().toUpperCase() || '';
     const { data, error, loading, refresh, updatedAt } = useLiveData<ArrivalsResponse>(
         paradero ? `/api/llegadas?paradero=${encodeURIComponent(paradero)}` : null,
@@ -100,22 +103,31 @@ export default function ArrivalBoard({ paradero, title, limit = 6, className, on
                     const arriving = a.minutes === 0;
                     const isWanted = !!wanted && a.code.toUpperCase() === wanted;
                     return (
-                        <button
-                            key={`${a.code}|${a.destination}`}
-                            onClick={() => onSelect?.(a)}
-                            disabled={!onSelect}
-                            className={cn('w-full flex items-center gap-3 px-4 text-left', compact ? 'py-2' : 'py-2.5', onSelect && 'active:bg-white/5', isWanted && 'bg-white/[0.09]')}
-                        >
-                            <RouteBadge code={a.code} color={a.color} size="sm" />
-                            <div className="flex-1 min-w-0">
-                                <FlapText value={a.destination} className="block truncate font-signage text-16 font-medium text-white/90" stagger={12} />
-                                {!compact && <span className="block text-11 text-white/55 tabular">{a.distanceLabel}</span>}
-                            </div>
-                            <FlapText
-                                value={minutesText(a)}
-                                className={cn('font-signage tabular text-20 font-bold shrink-0', arriving ? 'text-[#FCBD1B]' : 'text-white')}
-                            />
-                        </button>
+                        <div key={`${a.code}|${a.destination}`} className={cn('flex items-center', isWanted && 'bg-white/[0.09]')}>
+                            <button
+                                onClick={() => onSelect?.(a)}
+                                disabled={!onSelect}
+                                className={cn('flex-1 min-w-0 flex items-center gap-3 pl-4 text-left', stopName ? 'pr-1' : 'pr-4', compact ? 'py-2' : 'py-2.5', onSelect && 'active:bg-white/5')}
+                            >
+                                <RouteBadge code={a.code} color={a.color} size="sm" />
+                                <div className="flex-1 min-w-0">
+                                    <FlapText value={a.destination} className="block truncate font-signage text-16 font-medium text-white/90" stagger={12} />
+                                    {!compact && <span className="block text-11 text-white/55 tabular">{a.distanceLabel}</span>}
+                                </div>
+                                <FlapText
+                                    value={minutesText(a)}
+                                    className={cn('font-signage tabular text-20 font-bold shrink-0', arriving ? 'text-[#FCBD1B]' : 'text-white')}
+                                />
+                            </button>
+                            {stopName && (
+                                <BusAlertButton
+                                    variant="board"
+                                    className="mr-2"
+                                    stop={{ code: paradero, name: stopName }}
+                                    route={{ code: a.code, name: a.destination, color: a.color }}
+                                />
+                            )}
+                        </div>
                     );
                 })}
             </div>

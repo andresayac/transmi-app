@@ -173,7 +173,7 @@ export default function NearbyStation({ latitude, longitude, permission, locatin
                             Sus llegadas ya están arriba, en Mis paradas.
                         </p>
                     ) : (
-                        <ArrivalBoard key={stop.codigo} paradero={stop.codigo} title="Próximas llegadas" limit={5} />
+                        <ArrivalBoard key={stop.codigo} paradero={stop.codigo} stopName={stop.nombre} title="Próximas llegadas" limit={5} />
                     )}
                 </div>
             )}

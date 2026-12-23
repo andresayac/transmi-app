@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Accessibility, Navigation, RefreshCw, X } from 'lucide-react';
 import { useLiveData } from '@/hooks/useLiveData';
 import type { RouteStopDetail, StopEta } from '@/types/transit';
+import BusAlertButton from '@/components/transit/BusAlertButton';
 import OccupancyMeter, { occupancyInfo } from '@/components/transit/OccupancyMeter';
 import RouteBadge from '@/components/transit/RouteBadge';
 import { formatDistance } from '@/lib/geo';
@@ -67,9 +68,15 @@ export default function StopEtaPanel({ route, stop, onClose }: Props) {
                 ))}
             </div>
 
+            <BusAlertButton
+                variant="wide"
+                className="mt-3 w-full"
+                stop={{ code: stop.code, name: stop.name }}
+                route={{ code: route.codigo, name: route.nombre, color: route.color }}
+            />
             <Link
                 href={planHref}
-                className="mt-3 flex items-center justify-center gap-2 h-11 rounded-xl bg-foreground text-background text-14 font-semibold active:scale-[0.98] transition"
+                className="mt-2 flex items-center justify-center gap-2 h-11 rounded-xl bg-foreground text-background text-14 font-semibold active:scale-[0.98] transition"
             >
                 <Navigation className="w-4 h-4" />
                 Ir hasta aquí

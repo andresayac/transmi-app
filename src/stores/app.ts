@@ -6,6 +6,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { Itinerary, PlanPlace } from '@/types/transit';
 import type { ShareHandle } from '@/lib/tripShare';
 import { isTripOpen } from '@/lib/trip';
+import { api } from '@/lib/api';
+import { type BusAlert, isBusAlertOpen, isSameBus, MAX_BUS_ALERTS } from '@/lib/busAlerts';
 import { DEFAULT_TTS_VOICE } from '@/lib/voices';
 
 export interface FavoriteRoute {
@@ -92,6 +94,8 @@ interface AppState {
     trips: TripLog[];
     activeTrip: ActiveTrip | null;
     pinnedStops: PinnedStop[];
+    /** Buses the server tells this phone about (see lib/busAlerts.ts) */
+    busAlerts: BusAlert[];
     cardNumber: string;
     lastBalance: { value: number; at: string } | null;
     settings: Settings;
@@ -113,6 +117,12 @@ interface AppState {
     setTripAlerts: (alerts: { id: string; key: string } | undefined) => void;
     pinStop: (stop: PinnedStop) => void;
     unpinStop: (codigo: string) => void;
+    /** One per route and stop: asking again replaces it */
+    saveBusAlert: (alert: BusAlert) => void;
+    /** The rider no longer wants it: the server forgets it too */
+    cancelBusAlert: (id: string) => void;
+    /** They ended by themselves */
+    forgetBusAlerts: (ids: string[]) => void;
     setCard: (number: string, balance?: number) => void;
     updateSettings: (patch: Partial<Settings>) => void;
 }
@@ -144,6 +154,7 @@ export const useAppStore = create<AppState>()(
             trips: [],
             activeTrip: null,
             pinnedStops: [],
+            busAlerts: [],
             cardNumber: '',
             lastBalance: null,
             settings: { theme: 'system', voice: true, alarmStops: 2, mapLight: 'auto', ttsVoice: DEFAULT_TTS_VOICE, shareName: '', dataSaver: 'auto', textSize: 'normal', highContrast: false, nearbySystem: 'auto', lockAlerts: false },
@@ -214,6 +225,17 @@ export const useAppStore = create<AppState>()(
             },
             unpinStop: (codigo) => set((s) => ({ pinnedStops: s.pinnedStops.filter((p) => p.codigo !== codigo) })),
 
+            saveBusAlert: (alert) => set((s) => ({
+                busAlerts: [alert, ...s.busAlerts.filter((a) => !isSameBus(a, alert))].slice(0, MAX_BUS_ALERTS),
+            })),
+            cancelBusAlert: (id) => {
+                const alert = get().busAlerts.find((a) => a.id === id);
+                get().forgetBusAlerts([id]);
+                // Without signal it ends by itself after two hours
+                if (alert) void api(`/api/avisos/bus/${id}`, { method: 'DELETE', body: { key: alert.key }, keepalive: true }).catch(() => undefined);
+            },
+            forgetBusAlerts: (ids) => set((s) => ({ busAlerts: s.busAlerts.filter((a) => !ids.includes(a.id)) })),
+
             setCard: (number, balance) =>
                 set({ cardNumber: number, ...(balance !== undefined ? { lastBalance: { value: balance, at: new Date().toISOString() } } : {}) }),
 
@@ -232,6 +254,7 @@ export const useAppStore = create<AppState>()(
                         ...saved,
                         // Without this, a trip nobody ended would still be "en curso" the next day
                         activeTrip: saved.activeTrip && isTripOpen(saved.activeTrip.startedAt) ? saved.activeTrip : null,
+                        busAlerts: (saved.busAlerts ?? []).filter((alert) => isBusAlertOpen(alert, Date.now())),
                         settings: { ...current.settings, ...(saved.settings || {}) },
                     };
                 }

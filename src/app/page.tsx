@@ -10,6 +10,7 @@ import NearbyStation from '@/components/home/NearbyStation';
 import SaldoCard from '@/components/home/SaldoCard';
 import RoutineCard from '@/components/home/RoutineCard';
 import PinnedStops from '@/components/home/PinnedStops';
+import BusAlerts from '@/components/home/BusAlerts';
 import InstallBanner from '@/components/pwa/InstallBanner';
 import { useDetours } from '@/hooks/useDetours';
 import { useKnownLocation } from '@/hooks/useKnownLocation';
@@ -140,6 +141,8 @@ export default function HomePage() {
         </div>
 
         <div className="space-y-7">
+          <BusAlerts />
+
           <RoutineCard here={here} />
 
           <PlannerHero />

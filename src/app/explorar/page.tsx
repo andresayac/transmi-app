@@ -480,7 +480,7 @@ function ExplorarContent() {
                                     />
                                 )}
                             </div>
-                            <ArrivalBoard paradero={drill.stop.codigo} title="Próximas llegadas" limit={8} />
+                            <ArrivalBoard paradero={drill.stop.codigo} stopName={drill.stop.nombre} title="Próximas llegadas" limit={8} />
                             <section>
                                 <h3 className="font-signage text-22 font-bold mb-1">Rutas que paran aquí</h3>
                                 {loading ? <ListSkeleton /> : rutas.length ? routeList(rutas) : <p className="text-14 text-muted-foreground py-4">No encontramos rutas para esta parada.</p>}

@@ -17,7 +17,7 @@ export default function PinnedStops() {
             <h2 className="font-signage text-22 font-bold">Mis paradas</h2>
             {pinned.map((stop) => (
                 <div key={stop.codigo}>
-                    <ArrivalBoard paradero={stop.codigo} title={stop.nombre} limit={4} compact />
+                    <ArrivalBoard paradero={stop.codigo} stopName={stop.nombre} title={stop.nombre} limit={4} compact />
                     <div className="mt-1.5 flex items-center gap-4 px-1">
                         <Link href={`/mapa?estacion=${encodeURIComponent(stop.codigo)}`} className="inline-flex items-center gap-1.5 text-12 font-semibold text-muted-foreground hover:text-foreground">
                             <Map className="w-3.5 h-3.5" /> Ver en el mapa
