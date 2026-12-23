@@ -85,6 +85,9 @@ export async function withRealMinutes(etas: StopEta[], stopCode: string, code: s
     }).sort((a, b) => a.minutes - b.minutes);
 }
 
+/** A row of the board, with the buses it's about (their labels) when they're known: the next one and the one after it. */
+export type BoardRow = Arrival & { buses?: [first: string | null, second: string | null] };
+
 const labelOf = (minutes: number) => (minutes <= 0 ? 'Llegando' : `${minutes} min`);
 
 /** "802 mts", "2 kms": how the live service writes a distance. */
@@ -95,7 +98,7 @@ function metersFrom(label: string): number | null {
 }
 
 /** Real minutes for the arrivals board. Each of its rows is the next bus of a route, with the route's official id. */
-export async function boardWithRealMinutes(arrivals: Arrival[], stopCode: string): Promise<Arrival[]> {
+export async function boardWithRealMinutes(arrivals: Arrival[], stopCode: string): Promise<BoardRow[]> {
     if (!arrivals.length) return arrivals;
     const [stopId] = await Promise.all([stopIdOf(stopCode), traffic()]);
     if (!stopId) return arrivals;
@@ -112,18 +115,19 @@ export async function boardWithRealMinutes(arrivals: Arrival[], stopCode: string
             ...arrival,
             minutes: Math.floor(minutes),
             label: labelOf(Math.floor(minutes)),
-            ...(coming.length ? { following: Math.floor(coming[0].minutes) } : {}),
+            ...(coming.length ? { following: Math.floor(coming[0].minutes), buses: [null, coming[0].bus.label] as [null, string] } : {}),
         };
     }).sort((a, b) => (a.minutes ?? 99) - (b.minutes ?? 99));
 }
 
-function withMinutes(arrival: Arrival, [first, second]: Coming[]): Arrival {
+function withMinutes(arrival: Arrival, [first, second]: Coming[]): BoardRow {
     const minutes = Math.floor(first.minutes);
     return {
         ...arrival,
         minutes,
         label: labelOf(minutes),
         distanceLabel: formatDistance(first.meters),
+        buses: [first.bus.label, second?.bus.label ?? null],
         ...(second ? { following: Math.floor(second.minutes) } : {}),
     };
 }
@@ -146,7 +150,7 @@ async function routesStoppingAt(stopId: string): Promise<RouteSearchResult[]> {
 }
 
 /** The arrivals board from the open data, for when the live service doesn't answer. */
-export async function officialArrivals(stopCode: string): Promise<Arrival[]> {
+export async function officialArrivals(stopCode: string): Promise<BoardRow[]> {
     const [stopId, measured] = await Promise.all([stopIdOf(stopCode), measureTraffic()]);
     if (!stopId || !measured) throw new UpstreamError(`gtfs: no arrivals for ${stopCode}`, 502);
     const now = Date.now();

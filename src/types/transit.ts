@@ -102,6 +102,9 @@ export interface Arrival {
     minutes: number | null;
     /** Minutes to the bus of the same route after this one, when it's already on its way */
     following?: number;
+    /** How full they come, when the buses say it */
+    occupancy?: Occupancy;
+    followingOccupancy?: Occupancy;
     distanceLabel: string;
     color: string;
     textColor: string;

@@ -27,6 +27,7 @@ import { getSharedTrip, SHARE_ID } from '@/lib/server/sharedTrips';
 import { formatDistance } from '@/lib/geo';
 import { tripsLeft } from '@/lib/balance';
 import { reportedAt } from '@/lib/detours';
+import { howFull } from '@/lib/occupancy';
 import { bogotaClock, bogotaNow, formatTime, hm, isActiveNow, openingState, type ScheduleEntry, serviceNow, serviceText, ymd } from '@/lib/schedule';
 import { unpackTrip, type ShareState, type SharedTrip } from '@/lib/tripShare';
 import { plannerUrl, stopLabel, TAG_LABELS, tripTimes } from '@/components/plan/utils';
@@ -315,7 +316,11 @@ export function createTools(emit: Emit, ctx: AssistantContext, { appOrigin }: To
                     estacion: station.nombre,
                     codigo: station.codigo,
                     otras_coincidencias: matches.slice(1).map((m) => m.nombre),
-                    llegadas: rows.map((a) => ({ ruta: a.code, destino: a.destination, tiempo: a.label, distancia: a.distanceLabel })),
+                    llegadas: rows.map((a) => ({
+                        ruta: a.code, destino: a.destination, tiempo: a.label, distancia: a.distanceLabel,
+                        ...(a.occupancy ? { viene: howFull(a.occupancy) } : {}),
+                        ...(a.following !== undefined ? { siguiente: `${a.following} min${a.followingOccupancy ? `, ${howFull(a.followingOccupancy)}` : ''}` } : {}),
+                    })),
                     ...(filter && !rows.length ? { nota: `No hay ${filter} reportado próximamente en esta estación.` } : {}),
                 });
             }),

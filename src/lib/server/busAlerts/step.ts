@@ -1,4 +1,5 @@
 import { BUS_ALERT_MAX_MS } from '@/lib/busAlerts';
+import { howFull } from '@/lib/occupancy';
 import { stopHref } from '@/lib/routes';
 import type { StopEta } from '@/types/transit';
 import type { PushMessage } from '../push';
@@ -59,7 +60,8 @@ export function stepBus(request: BusRequest, prev: BusWatchState, etas: StopEta[
 
     if (bus && bus.minutes <= lead) {
         const title = bus.minutes <= 0 ? `Tu ${route.code} está llegando` : `Tu ${route.code} llega en unos ${bus.minutes} min`;
-        return { state, push: say(title, `${toward}. Bus ${bus.label}.`), done: true };
+        const full = howFull(bus.occupancy);
+        return { state, push: say(title, `${toward}. Bus ${bus.label}${full ? `, viene ${full}` : ''}.`), done: true };
     }
     if (now - createdAt >= BUS_ALERT_MAX_MS) {
         return { state, push: say(`Dejamos de buscar tu ${route.code}`, `Pasaron 2 horas sin ver uno cerca de ${stop.name}. Si aún lo esperas, pide el aviso otra vez.`), done: true };

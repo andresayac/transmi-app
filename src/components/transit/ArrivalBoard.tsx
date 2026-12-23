@@ -6,9 +6,11 @@ import { useLiveData } from '@/hooks/useLiveData';
 import { bogotaClock } from '@/lib/schedule';
 import type { Arrival, ArrivalsResponse } from '@/types/transit';
 import BusAlertButton from './BusAlertButton';
+import OccupancyMeter from './OccupancyMeter';
 import RouteBadge from './RouteBadge';
 import FlapText from './FlapText';
-import { cn } from '@/lib/utils';
+import { emptierNext, howFull } from '@/lib/occupancy';
+import { cn, upperFirst } from '@/lib/utils';
 
 function minutesText(a: Arrival): string {
     if (a.minutes === 0) return 'Ahora';
@@ -16,10 +18,20 @@ function minutesText(a: Arrival): string {
     return `${a.minutes} min`;
 }
 
-/** How far it is, and when the one after it comes: worth knowing for a full bus, or one that's leaving */
-function detail(a: Arrival): string {
-    const then = a.following !== undefined && a.following > (a.minutes ?? 0) ? `luego otro en ${a.following} min` : '';
-    return [a.distanceLabel, then].filter(Boolean).join(' · ');
+/** How far it is, how full, and when the one after it comes: worth knowing for a full bus, or one that's leaving */
+function Detail({ arrival: a }: { arrival: Arrival }) {
+    const full = howFull(a.occupancy);
+    const emptier = emptierNext(a.occupancy, a.followingOccupancy) ? `, ${howFull(a.followingOccupancy)}` : '';
+    const then = a.following !== undefined && a.following > (a.minutes ?? 0);
+    return (
+        <span className="block text-11 text-white/55 tabular">
+            {/* The board is black in both themes, and so are the colors on it */}
+            {full && <><OccupancyMeter value={a.occupancy!} className="dark mr-1 align-[-1px]" /><span className="text-white/75">{upperFirst(full)}</span> · </>}
+            {a.distanceLabel}
+            {/* On a phone it barely fits: if it doesn't, it goes down whole */}
+            {then && <>{a.distanceLabel && ' · '}<span className="whitespace-nowrap">otro en {a.following} min</span>{emptier}</>}
+        </span>
+    );
 }
 
 interface ArrivalBoardProps {
@@ -118,8 +130,9 @@ export default function ArrivalBoard({ paradero, stopName, title, limit = 6, cla
                                 <RouteBadge code={a.code} color={a.color} size="sm" />
                                 <div className="flex-1 min-w-0">
                                     <FlapText value={a.destination} className="block truncate font-signage text-16 font-medium text-white/90" stagger={12} />
-                                    {!compact && <span className="block text-11 text-white/55 tabular truncate">{detail(a)}</span>}
+                                    {!compact && <Detail arrival={a} />}
                                 </div>
+                                {compact && howFull(a.occupancy) && <OccupancyMeter value={a.occupancy!} className="dark shrink-0" />}
                                 <FlapText
                                     value={minutesText(a)}
                                     className={cn('font-signage tabular text-20 font-bold shrink-0', arriving ? 'text-[#FCBD1B]' : 'text-white')}

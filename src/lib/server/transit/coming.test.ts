@@ -70,13 +70,15 @@ describe('withRealMinutes', () => {
 describe('boardWithRealMinutes', () => {
     it('has the next bus and the one after it', async () => {
         buses([bus('T1', 3000), bus('T2', 1000), bus('ya pasó', 6000)]);
-        expect(await boardWithRealMinutes([arrival({})], 'TM05')).toEqual([arrival({ minutes: 6, label: '6 min', distanceLabel: '2.0 km', following: 12 })]);
+        expect(await boardWithRealMinutes([arrival({})], 'TM05')).toEqual([{ ...arrival({ minutes: 6, label: '6 min', distanceLabel: '2.0 km', following: 12 }), buses: ['T1', 'T2'] }]);
     });
 
     it('believes the service about a bus the open data is missing', async () => {
         buses([bus('T2', 500)]);
         const [row] = await boardWithRealMinutes([arrival({ minutes: 1, label: '1 min', distanceLabel: '1000 mts' })], 'TM05');
         expect([row.minutes, row.label, row.following]).toEqual([3, '3 min', 14]);
+        // Which one the first is, nobody says
+        expect(row.buses).toEqual([null, 'T2']);
     });
 
     it('says when it is arriving', async () => {

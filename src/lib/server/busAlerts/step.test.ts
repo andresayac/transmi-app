@@ -21,6 +21,12 @@ describe('"avísame cuando venga mi bus"', () => {
         expect(push).toEqual({ title: 'Tu B13 llega en unos 5 min', body: 'Calle 72, hacia Portal Norte. Bus T1.', tag: 'bus-TM0110-B13', url: '/estacion/TM0110' });
     });
 
+    it('tells how full it comes, when the bus says it', () => {
+        const { push } = next(startState(request, [], T0), [{ ...eta('T1', 4), occupancy: 'LLENO' }], T0 + min(1));
+        expect(push?.body).toBe('Calle 72, hacia Portal Norte. Bus T1, viene lleno.');
+        expect(next(startState(request, [], T0), [{ ...eta('T1', 4), occupancy: 'DESCONOCIDO' }], T0 + min(1)).push?.body).toBe('Calle 72, hacia Portal Norte. Bus T1.');
+    });
+
     it('is about the next one when a bus was already too close', () => {
         const start = startState(request, [eta('T1', 3), eta('T2', 14)], T0);
         expect(start).toMatchObject({ skip: ['T1'], next: 14 });

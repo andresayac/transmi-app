@@ -1,9 +1,10 @@
 import 'server-only';
 
-import { bodega, UpstreamError, withBackup } from '../upstream';
+import { bodega, cached, UpstreamError, withBackup } from '../upstream';
+import { within } from '../within';
 import { colorForRouteCode, readableOn } from '@/lib/color';
 import type { Arrival, LiveBus, Occupancy, StopEta } from '@/types/transit';
-import { boardWithRealMinutes, officialArrivals, withRealMinutes } from './coming';
+import { type BoardRow, boardWithRealMinutes, officialArrivals, withRealMinutes } from './coming';
 import { officialLiveBuses, officialStopEtas } from './official';
 
 /**
@@ -119,8 +120,42 @@ function minutesFromLabel(label: string): number | null {
     return null;
 }
 
-export function getArrivals(paradero: string): Promise<Arrival[]> {
-    return withBackup(async () => boardWithRealMinutes(await appArrivals(paradero), paradero), () => officialArrivals(paradero));
+export async function getArrivals(paradero: string): Promise<Arrival[]> {
+    const rows = await withBackup(async () => {
+        const board = await appArrivals(paradero);
+        // Asked while the minutes are worked out, so it's usually there by then
+        for (const { code, destination } of board.slice(0, FULLNESS_ROWS)) void fullnessOf(code, destination).catch(() => undefined);
+        return withFullness(await boardWithRealMinutes(board, paradero));
+    }, () => officialArrivals(paradero));
+    // The labels were only for finding out how full those buses come
+    return rows.map((row) => {
+        const arrival = { ...row };
+        delete arrival.buses;
+        return arrival;
+    });
+}
+
+/** The first rows are the ones read, and each route is one more request */
+const FULLNESS_ROWS = 6;
+const FULLNESS_MS = 60 * 1000;
+/** The minutes don't wait longer than this for it: it'll be there on the next refresh */
+const FULLNESS_PATIENCE_MS = 1200;
+
+/** How full each bus of a route is, by its label. */
+const fullnessOf = (code: string, destination: string) =>
+    cached(`fullness:${code}|${destination}`, FULLNESS_MS, async () => new Map((await appLiveBuses(code, destination)).map((bus) => [bus.label, bus.occupancy])), { staleOnError: false });
+
+/** The board doesn't say how full its buses come; the list of the buses of each route does. */
+async function withFullness(rows: BoardRow[]): Promise<BoardRow[]> {
+    return Promise.all(rows.map(async (row, i) => {
+        if (!row.buses || i >= FULLNESS_ROWS) return row;
+        const fullness = await within(FULLNESS_PATIENCE_MS, fullnessOf(row.code, row.destination), null);
+        const [first, second] = row.buses.map((label) => {
+            const value = label ? fullness?.get(label) : undefined;
+            return value === 'DESCONOCIDO' ? undefined : value;
+        });
+        return { ...row, ...(first ? { occupancy: first } : {}), ...(second ? { followingOccupancy: second } : {}) };
+    }));
 }
 
 async function appArrivals(paradero: string): Promise<Arrival[]> {
