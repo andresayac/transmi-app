@@ -6,6 +6,8 @@ import type { Itinerary, PlanLeg, PlanPlace } from '@/types/transit';
 import RouteBadge from '@/components/transit/RouteBadge';
 import LineDiagram from '@/components/transit/LineDiagram';
 import { addMinutes, bogotaClock, formatTime } from '@/lib/schedule';
+import { BIKE_WALK_MIN } from '@/lib/bikes';
+import BikeHint from './BikeHint';
 import { stopLabel, tripTimes } from './utils';
 import { cn } from '@/lib/utils';
 
@@ -104,7 +106,7 @@ function RideStep({ leg, at }: { leg: PlanLeg; at: string }) {
     );
 }
 
-function WalkStep({ leg, at, isLast }: { leg: PlanLeg; at: string; isLast: boolean }) {
+function WalkStep({ leg, at, isLast, live }: { leg: PlanLeg; at: string; isLast: boolean; live: boolean }) {
     const target = isLast ? 'tu destino' : stopLabel(leg.to.name).station;
     return (
         <li className="flex gap-3">
@@ -117,13 +119,14 @@ function WalkStep({ leg, at, isLast }: { leg: PlanLeg; at: string; isLast: boole
                 <p className="text-14 text-foreground">
                     Camina <span className="font-semibold">{leg.durationMin} min</span> ({leg.distanceText}) hasta {target}
                 </p>
+                {live && leg.durationMin >= BIKE_WALK_MIN && <BikeHint leg={leg} />}
             </div>
         </li>
     );
 }
 
-/** Step-by-step itinerary with clock times at every step. A ride's time is when its bus leaves. */
-export default function ItineraryTimeline({ itinerary, from, to, departAt }: { itinerary: Itinerary; from: PlanPlace; to: PlanPlace; departAt: Date | null }) {
+/** Step-by-step itinerary with clock times at every step. A ride's time is when its bus leaves. `live`: leaving now. */
+export default function ItineraryTimeline({ itinerary, from, to, departAt, live }: { itinerary: Itinerary; from: PlanPlace; to: PlanPlace; departAt: Date | null; live: boolean }) {
     const times = tripTimes(itinerary, departAt);
     const startOffsets = itinerary.legs.map((_, i) => itinerary.legs.slice(0, i).reduce((s, l) => s + l.durationMin, 0));
     const steps = itinerary.legs.map((leg, i) => {
@@ -131,7 +134,7 @@ export default function ItineraryTimeline({ itinerary, from, to, departAt }: { i
         const isLast = i === itinerary.legs.length - 1;
         return leg.mode === 'TRANSIT' && leg.line
             ? <RideStep key={i} leg={leg} at={at} />
-            : <WalkStep key={i} leg={leg} at={at} isLast={isLast} />;
+            : <WalkStep key={i} leg={leg} at={at} isLast={isLast} live={live} />;
     });
 
     return (

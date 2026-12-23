@@ -7,6 +7,7 @@ export { findRoute, getRouteDetail, getRoutes, getRoutesWithCode, routesAtStatio
 export { getArrivals, getLiveBuses, getStopEtas } from './live';
 export { getDetours } from './detours';
 export { getServicePoints, nearestServicePoints } from './servicePoints';
+export { getBikeStations } from './bikes';
 export { getCardBalance, getFare } from './fares';
 export { planTrip } from './planner';
 export { reverseGeocode, searchPlaces } from './places';

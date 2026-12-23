@@ -105,7 +105,7 @@ export default function ItineraryDetail({ itinerary, from, to, departAt, live, o
                 </div>
 
                 <div className="px-3 pt-5 pb-4">
-                    <ItineraryTimeline itinerary={itinerary} from={from} to={to} departAt={departAt} />
+                    <ItineraryTimeline itinerary={itinerary} from={from} to={to} departAt={departAt} live={live} />
                 </div>
 
                 {saveOpen && (
