@@ -8,6 +8,7 @@ import { ActiveTrip, useAppStore, useHydrated } from '@/stores/app';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { useToast } from '@/components/ui/Toast';
 import { atClock, bogotaClock } from '@/lib/schedule';
+import MessagePage, { messageAction } from '@/components/layout/MessagePage';
 import RouteBadge from '@/components/transit/RouteBadge';
 import ItineraryMap from '@/components/plan/ItineraryMap';
 import { useClock } from '@/components/plan/useClock';
@@ -403,17 +404,10 @@ function Trip() {
 
     if (!trip) {
         return (
-            <div className="min-h-dvh flex flex-col items-center justify-center px-8 text-center">
-                <MapPin className="w-10 h-10 mb-4" />
-                <h1 className="font-signage text-30 font-bold leading-tight">No tienes un viaje en curso</h1>
-                <p className="mt-2 text-15 text-muted-foreground max-w-xs">
-                    Planea una ruta y toca “Iniciar viaje”: te guiamos parada por parada y te avisamos antes de bajarte.
-                </p>
-                <Link href="/planear" className="mt-6 h-12 px-6 rounded-full bg-foreground text-background font-signage text-20 font-bold inline-flex items-center">
-                    Planear un viaje
-                </Link>
-                <Link href="/" className="mt-3 text-14 font-semibold text-muted-foreground">Volver al inicio</Link>
-            </div>
+            <MessagePage icon={MapPin} title="No tienes un viaje en curso" text="Planea una ruta y toca “Iniciar viaje”: te guiamos parada por parada y te avisamos antes de bajarte.">
+                <Link href="/planear" className={messageAction}>Planear un viaje</Link>
+                <Link href="/" className="mt-3 py-2 text-14 font-semibold text-muted-foreground">Volver al inicio</Link>
+            </MessagePage>
         );
     }
 
