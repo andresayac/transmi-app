@@ -3,7 +3,8 @@ import 'server-only';
 import { cached, loaderList, UpstreamError } from '../upstream';
 import { haversine, parseCoord } from '@/lib/geo';
 import { plainText } from '@/lib/text';
-import type { Parada } from '@/types/explorar';
+import { openStations, stationPlace } from '../gtfs/catalog';
+import type { Estacion, Parada, Troncal } from '@/types/explorar';
 import type { StationMapEntry } from '@/types/station';
 
 /** Stations and stops whose name, code or address matches, as TransMilenio lists them. */
@@ -17,6 +18,36 @@ function fetchParadas(search: string): Promise<Parada[]> {
     return ask().catch(ask);
 }
 
+/** Their search takes "_" as any letter: every stop in one answer (~7,500) */
+const ANY = '_';
+const FEWEST_STOPS = 5000;
+/** Should that stop working: "a" alone gives ~6,700, but some names don't have one ("Br. Muzú", "Cl 72") */
+const LETTERS = ['a', 'e', 'i', 'o', 'u', 'l', 'r'];
+
+async function fetchAllParadas(): Promise<{ paradas: Parada[]; complete: boolean }> {
+    const all = await fetchParadas(ANY).catch(() => []);
+    if (all.length >= FEWEST_STOPS) return { paradas: all, complete: true };
+    const batches = await Promise.allSettled(LETTERS.map(fetchParadas));
+    return { paradas: [...all, ...batches.flatMap((b) => (b.status === 'fulfilled' ? b.value : []))], complete: batches.every((b) => b.status === 'fulfilled') };
+}
+
+/** The stations of a troncal as TransMilenio lists them: closed ones too, in alphabetical order and without coordinates. */
+export const listTroncalStations = (troncalId: string): Promise<Estacion[]> =>
+    loaderList<Estacion>('estacionesByTroncal', 'lista_estaciones', { troncal: troncalId }, 3600);
+
+export const getTroncales = (): Promise<Troncal[]> => loaderList<Troncal>('allTroncales', 'lista_troncales', {}, 3600);
+
+const allTroncalStations = async (): Promise<Estacion[]> =>
+    (await Promise.all((await getTroncales()).map((troncal) => listTroncalStations(troncal.id)))).flat();
+
+/** Open stations that the search leaves out some days (Avenida Jiménez, Ricaurte), taken from the troncales. */
+async function missingStations(known: Set<string>): Promise<StationMapEntry[]> {
+    const missing = new Set(openStations().filter((id) => !known.has(id)));
+    if (!missing.size) return [];
+    const found = new Map((await allTroncalStations()).filter((station) => missing.has(station.id)).map((station) => [station.id, station]));
+    return [...found.values()].map(({ id, codigo, nombre, direccion }) => ({ id, codigo, nombre, direccion, ...stationPlace(id)!, sistema: 'TransMilenio' }));
+}
+
 const round5 = (n: number) => Math.round(n * 1e5) / 1e5;
 
 export interface StationCatalog {
@@ -27,33 +58,36 @@ export interface StationCatalog {
 
 export function getStationCatalog(): Promise<StationCatalog> {
     return cached<StationCatalog>('stations', (c) => (c.complete ? 2 * 60 * 60 * 1000 : 60 * 1000), async (previous) => {
-        // "a" alone returns ~6700 stops, but a few names don't contain it
-        const terms = ['a', 'e', 'o', 'portal', 'calle', 'carrera', 'estacion'];
-        const batches = await Promise.allSettled(terms.map(fetchParadas));
-        const complete = batches.every((b) => b.status === 'fulfilled');
+        const { paradas, complete } = await fetchAllParadas();
         // The last complete catalog beats a new one with holes: failing here keeps it
         if (!complete && previous?.complete) throw new UpstreamError('Stations catalog came back incomplete', 502);
 
-        const byId = new Map<string, Parada>();
-        for (const batch of batches) {
-            if (batch.status !== 'fulfilled') continue;
-            for (const p of batch.value) if (!byId.has(p.id)) byId.set(p.id, p);
-        }
-
-        const stations: StationMapEntry[] = [];
-        for (const p of byId.values()) {
+        const byId = new Map<string, StationMapEntry>();
+        for (const p of paradas) {
             const c = parseCoord(p.coordenada);
-            if (!c) continue;
+            if (!c || byId.has(p.id)) continue;
             // 5 decimals ≈ 1 m: plenty for a stop, and ~150 KB lighter than the feed's 15 digits
-            stations.push({ id: p.id, codigo: p.codigo, nombre: p.nombre, direccion: p.direccion, lat: round5(c.lat), lng: round5(c.lng), sistema: p.sistema });
+            byId.set(p.id, { id: p.id, codigo: p.codigo, nombre: p.nombre, direccion: p.direccion, lat: round5(c.lat), lng: round5(c.lng), sistema: p.sistema });
         }
-        if (!stations.length) throw new UpstreamError('No stations returned', 502);
-        return { stations, complete };
+        if (!byId.size) throw new UpstreamError('No stations returned', 502);
+        const missing = await missingStations(new Set(byId.keys())).catch(() => null);
+        return { stations: [...byId.values(), ...(missing ?? [])], complete: complete && missing !== null };
     });
 }
 
 export async function getStations(): Promise<StationMapEntry[]> {
     return (await getStationCatalog()).stations;
+}
+
+/** A station or stop by its code, "TM0002" or "151A01". */
+export async function getStation(code: string): Promise<StationMapEntry | null> {
+    const wanted = code.trim().toUpperCase();
+    const stations = await getStations();
+    const station = stations.find((s) => s.codigo.toUpperCase() === wanted);
+    if (station || !wanted.startsWith('TM')) return station ?? null;
+    // Where two troncales meet, the station has a code in each: Avenida Jiménez is TM0013 in Caracas and TM0070 in Américas
+    const id = (await allTroncalStations().catch(() => [])).find((s) => s.codigo.toUpperCase() === wanted)?.id;
+    return stations.find((s) => s.id === id) ?? null;
 }
 
 export async function findStations(query: string, limit = 6, onlyTroncal = false): Promise<StationMapEntry[]> {

@@ -3,13 +3,10 @@ import 'server-only';
 import { loaderList } from '../upstream';
 import { orderAlongLine } from '@/lib/geo';
 import { plainText } from '@/lib/text';
-import { getStations } from './stations';
+import { stationPlace } from '../gtfs/catalog';
+import { getStations, getTroncales, listTroncalStations } from './stations';
 import type { RouteSearchResult } from '@/types/route';
 import type { Estacion, Troncal, ZonaOperacional } from '@/types/explorar';
-
-export function getTroncales(): Promise<Troncal[]> {
-    return loaderList<Troncal>('allTroncales', 'lista_troncales', {}, 3600);
-}
 
 /** "A", "Caracas", "troncal NQS" → that troncal, by letter or name. */
 export async function findTroncal(query: string): Promise<Troncal | null> {
@@ -22,21 +19,23 @@ export async function findTroncal(query: string): Promise<Troncal | null> {
 /**
  * Stations of a troncal in line order, with coordinates. The upstream list is
  * alphabetical and has no coordinates; we join them from the stations catalog.
+ * The ones that aren't there are closed (the metro's works): only the official data knows where they are.
  */
 export async function getTroncalStations(troncalId: string): Promise<Estacion[]> {
-    const [listed, stations] = await Promise.all([
-        loaderList<Estacion>('estacionesByTroncal', 'lista_estaciones', { troncal: troncalId }, 3600),
-        getStations().catch(() => []),
-    ]);
-    const byCode = new Map(stations.map((s) => [s.codigo, s]));
-    const list = listed.map((e) => {
-        const s = byCode.get(e.codigo);
-        return s ? { ...e, coordenada: e.coordenada || `${s.lat},${s.lng}` } : e;
+    const [listed, stations] = await Promise.all([listTroncalStations(troncalId), getStations().catch(() => null)]);
+    const byId = new Map(stations?.map((s) => [s.id, s]));
+    const placeOf = (e: Estacion) => byId.get(e.id) ?? stationPlace(e.id);
+    const list = listed.map((e): Estacion => {
+        const place = placeOf(e);
+        return {
+            ...e,
+            // The code that the rest of the app knows it by: a station of two troncales has one in each
+            codigo: byId.get(e.id)?.codigo ?? e.codigo,
+            ...(place && { coordenada: `${place.lat},${place.lng}` }),
+            ...(stations && !byId.has(e.id) && { closed: true }),
+        };
     });
-    return orderAlongLine(list, (e) => {
-        const s = byCode.get(e.codigo);
-        return s ? { lat: s.lat, lng: s.lng } : null;
-    });
+    return orderAlongLine(list, placeOf);
 }
 
 export async function getZones(): Promise<ZonaOperacional[]> {

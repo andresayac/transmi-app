@@ -1,20 +1,31 @@
 import 'server-only';
 
-import { loader, loaderList } from '../upstream';
+import { cached, loader, loaderList, UpstreamError } from '../upstream';
 import { type LngLat, parseCoord, simplify } from '@/lib/geo';
 import { colorForRouteCode } from '@/lib/color';
 import { sameDirection } from '@/lib/direction';
+import { matchRoutes, routesWithCode } from '@/lib/routes';
 import type { RouteDetailNormalized } from '@/types/transit';
 import type { RouteSearchResult } from '@/types/route';
 
-export function searchRoutes(search: string): Promise<RouteSearchResult[]> {
-    return loaderList<RouteSearchResult>('searchRutaByTipo', 'lista_rutas', { tipo_ruta: 'TIPORUTA', search });
+/** Every route of the system with its timetable, one for each way: ~1,200, and they barely change. */
+export function getRoutes(): Promise<RouteSearchResult[]> {
+    return cached('routes', 6 * 60 * 60 * 1000, async () => {
+        const list = await loaderList<RouteSearchResult>('searchRutaByTipo', 'lista_rutas', { tipo_ruta: 'TIPORUTA', search: '' }, 3600);
+        if (!list.length) throw new UpstreamError('No routes returned', 502);
+        return list.map(({ id, codigo, nombre, tipoServicio, color, horarios }) => ({ id, codigo, nombre: nombre.trim(), tipoServicio, color, horarios }));
+    });
 }
+
+/** Routes by code or by where they go, the best answers first. */
+export const searchRoutes = async (search: string): Promise<RouteSearchResult[]> => matchRoutes(await getRoutes(), search);
+
+/** Every way of a code, and its variants. */
+export const getRoutesWithCode = async (code: string): Promise<RouteSearchResult[]> => routesWithCode(await getRoutes(), code);
 
 /** The route with this code that goes there. Each source writes destinations its own way. */
 export async function findRoute(code: string, destination: string): Promise<RouteSearchResult | null> {
-    const wanted = code.trim().toUpperCase();
-    const routes = (await searchRoutes(wanted)).filter((r) => r.codigo.toUpperCase() === wanted);
+    const routes = await getRoutesWithCode(code);
     return routes.find((r) => r.nombre === destination) ?? routes.find((r) => sameDirection(r.nombre, destination)) ?? null;
 }
 

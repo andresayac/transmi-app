@@ -13,6 +13,8 @@ export interface Estacion {
     direccion: string;
     coordenada?: string;
     sistema?: string | null;
+    /** No bus stops here for now */
+    closed?: boolean;
 }
 
 export interface ZonaOperacional {

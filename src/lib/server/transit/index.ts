@@ -1,9 +1,9 @@
 import 'server-only';
 
 /** TransMilenio's data, already clean, for the API routes, the assistant and the MCP server. */
-export { findStations, getStationCatalog, nearestStations, searchStops } from './stations';
-export { findTroncal, findZone, getTroncales, getTroncalStations, getZones, routesInZone } from './lines';
-export { findRoute, getRouteDetail, routesAtStation, searchRoutes } from './routes';
+export { findStations, getStation, getStationCatalog, getTroncales, nearestStations, searchStops } from './stations';
+export { findTroncal, findZone, getTroncalStations, getZones, routesInZone } from './lines';
+export { findRoute, getRouteDetail, getRoutes, getRoutesWithCode, routesAtStation, searchRoutes } from './routes';
 export { getArrivals, getLiveBuses, getStopEtas } from './live';
 export { getDetours } from './detours';
 export { getServicePoints, nearestServicePoints } from './servicePoints';

@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type Answer = { status?: number; body: unknown } | Error;
 
 /** Answers for the next requests, by a piece of the URL. A list is used in order; its last answer repeats. */
-let answers: [match: string, Answer | Answer[]][] = [];
+let answers: [match: string, Answer | Answer[] | ((url: string) => Answer)][] = [];
 let asked: string[] = [];
 
 const respondTo = (url: string): Answer => {
     const found = answers.find(([match]) => url.includes(match));
     if (!found) throw new Error(`unexpected request: ${url}`);
     const [, answer] = found;
+    if (typeof answer === 'function') return answer(url);
     if (!Array.isArray(answer)) return answer;
     return answer.length > 1 ? answer.shift()! : answer[0];
 };
@@ -52,9 +53,9 @@ const at = (hhmmss: string) => Date.parse(`2026-12-22T${hhmmss}-05:00`);
 const time = (hhmmss: string) => ({ value: at(hhmmss) / 1000 });
 const spot = { lat: 4.7, lng: -74.05 };
 const walk = (text: string, meters: string) => ({ travel_mode: 'WALKING', duration: { text }, distance: { text: meters }, html_instructions: 'Caminar', start_location: spot, end_location: spot });
-const ride = (code: string, departs: string, arrives: string, text: string) => ({
+const ride = (code: string, departs: string, arrives: string, text: string, departure_stop?: object) => ({
     travel_mode: 'TRANSIT', duration: { text }, distance: { text: '6.0 km' }, html_instructions: '', start_location: spot, end_location: spot,
-    transit_details: { line: { id: code, color: '#f00', name: code, short_name: code, long_name: 'Destino' }, departure_time: time(departs), arrival_time: time(arrives) },
+    transit_details: { departure_stop, line: { id: code, color: '#f00', name: code, short_name: code, long_name: 'Destino' }, departure_time: time(departs), arrival_time: time(arrives) },
 });
 
 /** Two of the options the planner really gave at 13:12 on a Tuesday (Usme → Calle 26). */
@@ -177,9 +178,48 @@ const stop = (id: string) => ({ id, codigo: id, nombre: `Parada ${id}`, direccio
 const found = (...ids: string[]) => ({ body: { STATUS: 1, listParadas: ids.map(stop) } });
 const down: Answer = { status: 502, body: '' };
 
+const noTroncales: [string, Answer] = ['allTroncales', { body: { lista_troncales: [] } }];
+
 describe('stations catalog', () => {
+    it('comes whole in one answer', async () => {
+        answers = [['search=_', found(...Array.from({ length: 5000 }, (_, i) => String(i)))], noTroncales];
+        const { getStationCatalog } = await transit();
+        const { stations, complete } = await getStationCatalog();
+        expect([stations.length, complete]).toEqual([5000, true]);
+        expect(asked.filter((url) => url.includes('getParaderosList'))).toHaveLength(1);
+    });
+
+    it("adds the open stations that TransMilenio's search forgets, and marks the closed ones in their troncal", async () => {
+        const station = (id: string, codigo: string, nombre: string) => ({ id, codigo, nombre, direccion: 'AC 13' });
+        // Avenida Jiménez, open and forgotten; Calle 19, closed for the metro's works
+        answers = [
+            ['getParaderosList', found('A1')],
+            ['allTroncales', { body: { lista_troncales: [{ id: '6', letra: 'F', nombre: 'Américas' }] } }],
+            ['estacionesByTroncal', { body: { lista_estaciones: [station('9110', 'TM0070', 'Avenida Jiménez'), station('9111', 'TM0012', 'Calle 19'), station('A1', 'A1', 'Parada A1')] } }],
+        ];
+        const { getStation, getTroncalStations } = await transit();
+        await expect(getStation('tm0070')).resolves.toMatchObject({ id: '9110', nombre: 'Avenida Jiménez', sistema: 'TransMilenio', lat: 4.60279, lng: -74.0805 });
+        await expect(getStation('TM0012')).resolves.toBeNull();
+        const line = await getTroncalStations('6');
+        expect(Object.fromEntries(line.map((s) => [s.codigo, !!s.closed]))).toEqual({ TM0070: false, TM0012: true, A1: false });
+        expect(line.every((s) => s.coordenada)).toBe(true);
+    });
+
+    it('knows a station of two troncales by the code it has in either', async () => {
+        const jimenez = (codigo: string) => ({ id: '9110', codigo, nombre: 'Avenida Jiménez', direccion: 'AC 13', coordenada: '4.6028,-74.0805', sistema: 'TransMilenio' });
+        answers = [
+            ['getParaderosList', { body: { STATUS: 1, listParadas: [jimenez('TM0013')] } }],
+            ['allTroncales', { body: { lista_troncales: [{ id: '6', letra: 'F', nombre: 'Américas' }] } }],
+            ['estacionesByTroncal', { body: { lista_estaciones: [jimenez('TM0070')] } }],
+        ];
+        const { getStation, getTroncalStations } = await transit();
+        await expect(getStation('TM0070')).resolves.toMatchObject({ id: '9110', codigo: 'TM0013' });
+        await expect(getStation('TM0071')).resolves.toBeNull();
+        expect((await getTroncalStations('6')).map((s) => s.codigo)).toEqual(['TM0013']);
+    });
+
     it('asks again once for a search that fails', async () => {
-        answers = [['search=portal', [down, found('P1')]], ['getParaderosList', found('A1')]];
+        answers = [['search=u', [down, found('P1')]], ['getParaderosList', found('A1')], noTroncales];
         const { getStationCatalog } = await transit();
         const { stations, complete } = await getStationCatalog();
         expect(complete).toBe(true);
@@ -187,7 +227,7 @@ describe('stations catalog', () => {
     });
 
     it('keeps an incomplete catalog only for a minute', async () => {
-        answers = [['search=portal', [down, down, found('P1')]], ['getParaderosList', found('A1')]];
+        answers = [['search=u', [down, down, found('P1')]], ['getParaderosList', found('A1')], noTroncales];
         const { getStationCatalog } = await transit();
         expect((await getStationCatalog()).complete).toBe(false);
         later(30);
@@ -197,7 +237,7 @@ describe('stations catalog', () => {
     });
 
     it('prefers the last complete catalog to a new one with holes', async () => {
-        answers = [['search=portal', [found('P1'), down]], ['getParaderosList', found('A1')]];
+        answers = [['search=u', [found('P1'), down]], ['getParaderosList', found('A1')], noTroncales];
         const { getStationCatalog } = await transit();
         await getStationCatalog();
         later(3 * 60 * 60);
@@ -235,9 +275,18 @@ describe('catalog lists', () => {
     });
 
     it('nothing found is an empty list', async () => {
-        answers = [['searchRutaByTipo', { body: { lista_rutas: [], STATUS: false } }]];
-        const { searchRoutes } = await transit();
+        answers = [['searchRutaByTipo', { body: { lista_rutas: [{ id: '7', codigo: 'B13', nombre: 'Portal Norte ' }] } }]];
+        const { findRoute, searchRoutes } = await transit();
         await expect(searchRoutes('zzzz')).resolves.toEqual([]);
+        await expect(findRoute('b13', 'P. Norte')).resolves.toMatchObject({ id: '7', nombre: 'Portal Norte' });
+        // The whole list is asked once
+        expect(asked).toHaveLength(1);
+    });
+
+    it("no routes at all isn't an answer", async () => {
+        answers = [['searchRutaByTipo', { body: { lista_rutas: [], STATUS: false } }]];
+        const { getRoutes } = await transit();
+        await expect(getRoutes()).rejects.toMatchObject({ status: 502 });
     });
 
     it('lists each route of a station once', async () => {

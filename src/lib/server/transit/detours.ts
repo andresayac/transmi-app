@@ -1,10 +1,11 @@
 import 'server-only';
 
 import { cached } from '../upstream';
+import { within } from '../within';
 import { codesOf, routesThrough, stationOf } from '../gtfs/catalog';
 import { officialAlerts, type OfficialAlert } from '../gtfs/feed';
 import type { Detour, Itinerary, PlanLeg } from '@/types/transit';
-import { getRouteDetail, searchRoutes } from './routes';
+import { getRouteDetail, getRoutesWithCode } from './routes';
 import { getStations } from './stations';
 
 /**
@@ -57,7 +58,7 @@ export function stretch(stops: string[], from: string, to: string): string[] | n
 /** TransMi's own routes that go through it. An official route may have two ways: only one passes there. */
 async function affectedRoutes(alert: OfficialAlert, lineIds: string[]): Promise<Detour['routes']> {
     const byCode = await Promise.all([...new Set(lineIds.flatMap(codesOf))].map(async (code) => {
-        const routes = (await searchRoutes(code)).filter((r) => r.codigo === code);
+        const routes = await getRoutesWithCode(code);
         return Promise.all(routes.map(async (r) => {
             const { stops } = await getRouteDetail(r.id, r.nombre, r.codigo);
             const between = stretch(stops.map((s) => s.id), alert.fromStop, alert.toStop);
@@ -121,10 +122,7 @@ export function detourOnLeg(leg: PlanLeg, detours: KnownDetour[]): PlanLeg['deto
 const PATIENCE_MS = 2500;
 
 export async function markDetours(itineraries: Itinerary[]): Promise<Itinerary[]> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<KnownDetour[]>((resolve) => { timer = setTimeout(() => resolve([]), PATIENCE_MS); });
-    const detours = await Promise.race([knownDetours().catch(() => []), late]);
-    clearTimeout(timer);
+    const detours = await within(PATIENCE_MS, knownDetours(), []);
     if (!detours.length) return itineraries;
     return itineraries.map((itinerary) => ({
         ...itinerary,
