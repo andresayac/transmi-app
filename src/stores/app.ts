@@ -6,6 +6,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { Itinerary, PlanPlace } from '@/types/transit';
 import type { ShareHandle } from '@/lib/tripShare';
 import type { TrustedContact } from '@/lib/contact';
+import { sameSpot } from '@/lib/geo';
 import { isTripOpen } from '@/lib/trip';
 import { api } from '@/lib/api';
 import { type BusAlert, isBusAlertOpen, isSameBus, MAX_BUS_ALERTS } from '@/lib/busAlerts';
@@ -85,7 +86,7 @@ export interface Settings {
     lockAlerts: boolean;
 }
 
-interface AppState {
+export interface AppState {
     favorites: FavoriteRoute[];
     searchHistory: string[];
     home: SavedPlace | null;
@@ -156,8 +157,6 @@ function readLegacy<T>(key: string, fallback: T): T {
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-const samePlace = (a: PlanPlace, b: PlanPlace) => Math.abs(a.lat - b.lat) < 0.0003 && Math.abs(a.lng - b.lng) < 0.0003;
-
 export const useAppStore = create<AppState>()(
     persist(
         (set, get) => ({
@@ -211,7 +210,7 @@ export const useAppStore = create<AppState>()(
             movePlace: (id, by) => set((s) => ({ savedPlaces: moved(s.savedPlaces, id, by) })),
             pushRecentPlace: (place) => {
                 if (place.kind === 'gps') return;
-                set((s) => ({ recentPlaces: [place, ...s.recentPlaces.filter((p) => !samePlace(p, place))].slice(0, 8) }));
+                set((s) => ({ recentPlaces: [place, ...s.recentPlaces.filter((p) => !sameSpot(p, place))].slice(0, 8) }));
             },
 
             startTrip: (trip) => set({ activeTrip: { ...trip, startedAt: new Date().toISOString() } }),
@@ -305,6 +304,8 @@ if (typeof window !== 'undefined') {
     // tab's older in-memory state can't overwrite it on its next save.
     window.addEventListener('storage', (event) => {
         if (event.key === STORAGE_KEY && event.newValue && useAppStore.persist.hasHydrated()) void useAppStore.persist.rehydrate();
+        // Another tab erased everything: with what's in memory, this one would write it again
+        if (event.key === null) window.location.reload();
     });
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) closeForgottenTrip();

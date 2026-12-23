@@ -16,6 +16,9 @@ export function haversine(a: LatLng, b: LatLng): number {
     return 2 * R * Math.asin(Math.sqrt(s));
 }
 
+/** The same spot, give or take ~30 m: addresses and pins never match exactly. */
+export const sameSpot = (a: LatLng, b: LatLng) => Math.abs(a.lat - b.lat) < 0.0003 && Math.abs(a.lng - b.lng) < 0.0003;
+
 /** Compass heading from one point to another, in degrees (0 = north, 90 = east). */
 export function bearing(a: LatLng, b: LatLng): number {
     const east = (b.lng - a.lng) * Math.cos(toRad((a.lat + b.lat) / 2));

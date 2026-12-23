@@ -4,13 +4,13 @@ import { useEffect } from 'react';
 import VoicePicker from '@/components/places/VoicePicker';
 import Segmented from '@/components/ui/Segmented';
 import Switch from '@/components/ui/Switch';
-import { useToast } from '@/components/ui/Toast';
 import { useInstall } from '@/hooks/useInstall';
 import { usePush } from '@/hooks/usePush';
 import { phoneAsksToSaveData, useDataSaver } from '@/lib/dataSaver';
 import { type TextSize, type ThemePref, useAppStore } from '@/stores/app';
 import SettingRow, { SettingLink } from './SettingRow';
 import TrustedContactRow from './TrustedContactRow';
+import YourData from './YourData';
 
 /** Alerts with TransMi closed: needs notification permission (asked on the tap) and, on iPhone, the installed app. */
 function LockAlertsRow() {
@@ -48,13 +48,8 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 export default function SettingsView() {
-    const toast = useToast();
     const settings = useAppStore((s) => s.settings);
     const update = useAppStore((s) => s.updateSettings);
-    const searches = useAppStore((s) => s.searchHistory.length);
-    const clearSearches = useAppStore((s) => s.clearSearches);
-    const trips = useAppStore((s) => s.trips.length);
-    const clearTrips = useAppStore((s) => s.clearTrips);
     const saving = useDataSaver();
     const { state: install } = useInstall();
 
@@ -62,7 +57,6 @@ export default function SettingsView() {
     useEffect(() => {
         if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
     }, []);
-    const erase = 'h-10 rounded-full border border-border px-4 text-13 font-medium transition hover:bg-accent active:scale-95';
 
     return (
         <div className="space-y-9">
@@ -105,16 +99,12 @@ export default function SettingsView() {
                 {/* Always here, for whoever closed the home banner; gone once installed */}
                 {install !== null && install !== 'installed' && <SettingLink href="/instalar" title="Instalar TransMi" hint="En tu pantalla de inicio, como cualquier app" />}
                 <SettingLink href="/conectar" title="Úsala desde tu IA" hint="Pregúntale a Claude, ChatGPT o Gemini por tus viajes" />
-                {(searches > 0 || trips > 0) && (
-                    <div className="flex flex-wrap gap-2 py-4">
-                        {searches > 0 && <button type="button" onClick={() => { clearSearches(); toast.show('Historial borrado', 'info'); }} className={erase}>Borrar búsquedas</button>}
-                        {trips > 0 && <button type="button" onClick={() => { if (confirm('¿Borrar el historial de viajes?')) { clearTrips(); toast.show('Viajes borrados', 'info'); } }} className={erase}>Borrar viajes</button>}
-                    </div>
-                )}
             </Group>
 
+            <YourData />
+
             <p className="text-12 text-muted-foreground">
-                TransMi es un proyecto educativo y no es la app oficial de TransMilenio. Los datos pertenecen a TransMilenio S.A. Tus lugares y viajes se guardan solo en este dispositivo.
+                TransMi es un proyecto educativo y no es la app oficial de TransMilenio. Los datos pertenecen a TransMilenio S.A.
             </p>
         </div>
     );
