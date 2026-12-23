@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atClock, bogotaClock, isActiveNow, operatesToday, type ScheduleEntry } from './schedule';
+import { atClock, bogotaClock, isActiveNow, isAmongLast, operatesToday, type ScheduleEntry, serviceLabel, serviceNow, serviceText } from './schedule';
 
 // October 2026: the 26th is a Monday, the 30th a Friday. Monday, November 2 is a festivo.
 const at = (month: number, day: number, hour: number, minute = 0) => new Date(2026, month - 1, day, hour, minute);
@@ -60,6 +60,48 @@ describe('operatesToday', () => {
         expect(operatesToday(weekdays, at(10, 31, 0, 10))).toBe(true);
         expect(operatesToday(weekdays, at(10, 31, 10))).toBe(false);
         expect(operatesToday(weekdays, at(10, 28, 2))).toBe(true); // runs later today
+    });
+});
+
+describe('first and last bus', () => {
+    const daily = [...row('L-S', '4:00 AM', '11:00 PM'), ...row('D-F', '5:00 AM', '10:00 PM')];
+    const says = (horarios: ScheduleEntry[], now: Date) => serviceText(serviceNow(horarios, now)!, now);
+
+    it('says when the last one leaves, and warns when it is near', () => {
+        expect(says(daily, at(10, 28, 14))).toBe('Operando ahora. El último bus sale a las 11:00 pm.');
+        expect(says(daily, at(10, 28, 22, 35))).toBe('El último bus sale a las 11:00 pm, en 25 min.');
+        expect(says(daily, at(10, 28, 23, 0))).toBe('El último bus está saliendo ahora.');
+        expect(serviceLabel(serviceNow(daily, at(10, 28, 22, 35))!, at(10, 28, 22, 35))).toBe('último bus a las 11:00 pm');
+    });
+
+    it("doesn't close the route while the last bus is still on its way", () => {
+        expect(says(daily, at(10, 28, 23, 40))).toBe('El último bus salió a las 11:00 pm. Puede que aún venga en camino.');
+        expect(says(daily, at(10, 29, 0, 50))).toBe('El último bus salió a las 11:00 pm. Puede que aún venga en camino.');
+        expect(says(daily, at(10, 29, 1, 30))).toBe('Fuera de horario. El primer bus sale hoy a las 4:00 am.');
+    });
+
+    it('knows the day it comes back, festivos included', () => {
+        expect(says(row('L-V', '4:00 AM', '8:30 AM'), at(10, 28, 12))).toBe('Fuera de horario. El primer bus sale mañana a las 4:00 am.');
+        // Friday October 30; Monday November 2 is a festivo
+        expect(says(row('L-V', '4:00 AM', '8:30 AM'), at(10, 30, 12))).toBe('Fuera de horario. El primer bus sale el martes a las 4:00 am.');
+        expect(serviceLabel(serviceNow(daily, at(11, 1, 3))!, at(11, 1, 3))).toBe('vuelve hoy a las 5:00 am');
+    });
+
+    it('explains the routes that only run at peak hours', () => {
+        const peak = [...row('L-V', '4:00 AM', '8:30 AM'), ...row('L-V', '1:00 PM', '7:00 PM')];
+        expect(says(peak, at(10, 28, 7))).toBe('Operando hasta las 8:30 am, y otra vez desde la 1:00 pm.');
+        expect(says(peak, at(10, 28, 15))).toBe('Operando ahora. El último bus sale a las 7:00 pm.');
+        expect(serviceNow([])).toBeNull();
+    });
+});
+
+describe('isAmongLast', () => {
+    it('is for the end of the day, not for the end of the morning peak', () => {
+        const allDay = row('L-S', '4:30 AM', '11:00 PM');
+        expect([at(10, 26, 20), at(10, 26, 22, 50), at(10, 26, 23, 40), at(10, 27, 3)].map((moment) => isAmongLast(allDay, moment))).toEqual([false, true, true, false]);
+        const peaks = [...row('L-V', '5:00 AM', '8:30 AM'), ...row('L-V', '4:00 PM', '7:30 PM')];
+        expect([at(10, 26, 8, 25), at(10, 26, 19, 25)].map((moment) => isAmongLast(peaks, moment))).toEqual([false, true]);
+        expect(isAmongLast(null, at(10, 26, 23))).toBe(false);
     });
 });
 
