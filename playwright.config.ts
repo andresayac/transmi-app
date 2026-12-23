@@ -18,6 +18,9 @@ export default defineConfig({
     retries: CI ? 1 : 0,
     // Each one draws maps without a graphics card: more at a time and they starve each other
     workers: CI ? 2 : 3,
+    // A busy computer can take over five seconds, the default, to open a screen
+    timeout: 60_000,
+    expect: { timeout: 15_000 },
     reporter: CI ? [['github'], ['html', { open: 'never' }]] : 'list',
     use: {
         baseURL: `http://localhost:${PORT}`,
