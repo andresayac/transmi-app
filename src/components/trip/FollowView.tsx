@@ -6,7 +6,7 @@ import { BusFront, Check, Clock, Footprints, ShieldCheck } from 'lucide-react';
 import ItineraryMap from '@/components/plan/ItineraryMap';
 import RouteBadge from '@/components/transit/RouteBadge';
 import SystemStripe from '@/components/brand/SystemStripe';
-import { useClock } from '@/components/plan/useClock';
+import { useClock } from '@/hooks/useClock';
 import { stopLabel } from '@/components/plan/utils';
 import { useLiveData } from '@/hooks/useLiveData';
 import { decodePolyline, minutesAfter, plannedLegAt, toItinerary, type ShareState, type SharedTrip } from '@/lib/tripShare';

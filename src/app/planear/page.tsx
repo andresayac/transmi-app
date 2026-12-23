@@ -15,7 +15,7 @@ import DeparturePicker from '@/components/plan/DeparturePicker';
 import ItineraryCard, { ItineraryCardSkeleton } from '@/components/plan/ItineraryCard';
 import ItineraryDetail from '@/components/plan/ItineraryDetail';
 import PlannerMap from '@/components/plan/PlannerMap';
-import { useClock } from '@/components/plan/useClock';
+import { useClock } from '@/hooks/useClock';
 import { Departure, departureDate, hm, placeFromParams, placeParams, plannerUrl, samePlace, ymd } from '@/components/plan/utils';
 import { cn } from '@/lib/utils';
 import { useIsDesktop } from '@/lib/layout';

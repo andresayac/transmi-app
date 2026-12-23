@@ -13,14 +13,14 @@ import { shareRoute } from '@/utils/share';
 import { colorForRouteCode } from '@/lib/color';
 import { isActiveNow, operatesToday } from '@/lib/schedule';
 import { liveBusesText } from '@/lib/liveReading';
-import { useClock } from '@/components/plan/useClock';
+import { useClock } from '@/hooks/useClock';
 import type { LiveBus, RouteDetailNormalized } from '@/types/transit';
 import { cn } from '@/lib/utils';
 import type { MapRoute, StoredMultiRoute } from './types';
 import { useRouteLayers, fitRoutes } from './useRouteLayers';
 import { panelPadding } from '@/lib/layout';
 import { useBusMarkers, BusGroup } from './useBusMarkers';
-import { useLiveBuses } from './useLiveBuses';
+import { useLiveBuses } from '@/hooks/useLiveBuses';
 import RouteDiagram from './RouteDiagram';
 import SchedulesList from './SchedulesList';
 

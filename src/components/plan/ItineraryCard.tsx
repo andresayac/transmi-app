@@ -5,7 +5,7 @@ import type { Itinerary } from '@/types/transit';
 import SegmentBar from '@/components/transit/SegmentBar';
 import { formatDistance } from '@/lib/geo';
 import NextDepartureHint from './NextDepartureHint';
-import { useClock } from './useClock';
+import { useClock } from '@/hooks/useClock';
 import { leavesIn, TAG_LABELS, transferCount, transferText, tripTimes } from './utils';
 import { cn } from '@/lib/utils';
 

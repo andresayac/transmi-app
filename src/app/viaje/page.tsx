@@ -11,7 +11,7 @@ import { atClock, bogotaClock } from '@/lib/schedule';
 import MessagePage, { messageAction } from '@/components/layout/MessagePage';
 import RouteBadge from '@/components/transit/RouteBadge';
 import ItineraryMap from '@/components/plan/ItineraryMap';
-import { useClock } from '@/components/plan/useClock';
+import { useClock } from '@/hooks/useClock';
 import { stopLabel } from '@/components/plan/utils';
 import CurrentLeg from '@/components/trip/CurrentLeg';
 import ArrivalSummary from '@/components/trip/ArrivalSummary';

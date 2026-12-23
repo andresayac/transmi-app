@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Briefcase, CreditCard, House, MapPin, Navigation } from 'lucide-react';
 import { useAppStore, useHydrated } from '@/stores/app';
 import { useLiveData } from '@/hooks/useLiveData';
-import { useClock } from '@/components/plan/useClock';
+import { useClock } from '@/hooks/useClock';
 import { useFare } from '@/hooks/useFare';
 import { estimateBalance } from '@/lib/balance';
 import { leavesIn, stopLabel } from '@/components/plan/utils';

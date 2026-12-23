@@ -7,7 +7,7 @@ import { whyFailed } from '@/lib/api';
 import { getCardBalance } from '@/services/transmilenio';
 import { useLiveData } from '@/hooks/useLiveData';
 import { useFare } from '@/hooks/useFare';
-import { useClock } from '@/components/plan/useClock';
+import { useClock } from '@/hooks/useClock';
 import { useAppStore, useHydrated } from '@/stores/app';
 import { estimateBalance, titleCase, tripsLeft, type BalanceEstimate } from '@/lib/balance';
 import { bogotaNow, formatTime, openingState } from '@/lib/schedule';

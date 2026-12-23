@@ -3,7 +3,7 @@
 import FollowView from './FollowView';
 import LinkProblem from './LinkProblem';
 import { useLiveData } from '@/hooks/useLiveData';
-import { useClock } from '@/components/plan/useClock';
+import { useClock } from '@/hooks/useClock';
 import { TRIP_MAX_MS } from '@/lib/trip';
 import type { ShareState, SharedTrip } from '@/lib/tripShare';
 

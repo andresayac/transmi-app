@@ -27,7 +27,7 @@ import SegmentBar from '@/components/transit/SegmentBar';
 import RouteBadge from '@/components/transit/RouteBadge';
 import ArrivalBoard from '@/components/transit/ArrivalBoard';
 import NextDepartureHint from '@/components/plan/NextDepartureHint';
-import { useClock } from '@/components/plan/useClock';
+import { useClock } from '@/hooks/useClock';
 import { leavesIn, plannerUrl, stopLabel, TAG_LABELS, transferText, tripTimes, ymd } from '@/components/plan/utils';
 import { formatDistance } from '@/lib/geo';
 import { bogotaNow, CONVENTION_LABELS, formatClock, serviceDay } from '@/lib/schedule';
