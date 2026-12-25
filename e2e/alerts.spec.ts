@@ -87,6 +87,19 @@ test('si el teléfono no logra suscribirse, no le echa la culpa a la conexión',
     await expect(page.getByRole('dialog').getByRole('alert')).toContainText('no pudo activar las notificaciones');
 });
 
+test('en Ajustes se puede probar un aviso, y dice qué revisar si no suena', async ({ page }) => {
+    await page.addInitScript(() => {
+        const given: string[] = [];
+        class Sample { static permission = 'granted'; constructor(title: string) { given.push(title); } }
+        Object.assign(window, { given, Notification: Sample });
+    });
+    await page.goto('/ajustes');
+    await expect(page.getByText('Te llega uno de muestra, para saber si suena')).toBeVisible();
+    await page.getByRole('button', { name: 'Probar', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: '¿No sonó?' })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { given: string[] }).given)).toEqual(['Así te avisa TransMi']);
+});
+
 test('un desvío en una ruta guardada se ve en el inicio y en Guardados', async ({ page, api }) => {
     api.on(/^\/api\/desvios$/, () => ({ json: { detours: [{ id: '1', since: Date.now(), from: 'Br. El Satélite', to: 'Br. Santa Librada', codes: ['H712'], routes: [{ id: '940', code: 'H712', name: 'El Uval', stops: ['a', 'b', 'c'] }] }] } }));
     await page.addInitScript(() => {
