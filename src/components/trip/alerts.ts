@@ -51,22 +51,6 @@ export function speak(text: string) {
     void speakNeural(text);
 }
 
-/** The tag matches the server's push for the same alert (see lib/tripAlerts.ts), so only one shows. */
-export async function notify(title: string, body: string, tag = 'transmi-trip') {
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-    const options = { body, tag, icon: '/icon-192.png', badge: '/badge-96.png', data: { url: '/viaje' } } as NotificationOptions;
-    try {
-        const reg = await navigator.serviceWorker?.getRegistration();
-        if (reg) {
-            await reg.showNotification(title, options);
-            return;
-        }
-    } catch { /* fall back below */ }
-    try {
-        new Notification(title, options);
-    } catch { /* Android Chrome only allows SW notifications */ }
-}
-
 export function notificationsState(): NotificationPermission | 'unsupported' {
     if (typeof Notification === 'undefined') return 'unsupported';
     return Notification.permission;

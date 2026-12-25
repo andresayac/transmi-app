@@ -168,19 +168,27 @@ self.addEventListener('push', (event) => {
     } catch {
         data = { body: event.data ? event.data.text() : '' };
     }
-    event.waitUntil(
-        self.registration.showNotification(data.title || 'TransMi', {
-            body: data.body || '',
-            icon: '/icon-192.png',
-            badge: '/badge-96.png',
-            tag: data.tag || 'transmi',
-            // Same tag as the alert the phone may have given itself: replace it without ringing twice
-            renotify: false,
-            vibrate: [200, 100, 200, 100, 400],
-            data: { url: data.url || '/viaje' },
-        }),
-    );
+    event.waitUntil(tell(data));
 });
+
+const ECHO_MS = 20 * 1000;
+
+async function tell({ title = 'TransMi', body = '', tag = 'transmi', url = '/viaje' }) {
+    const at = Date.now();
+    // The phone may have given this same trip alert itself seconds ago (see lib/notify.ts): replace it without
+    // ringing twice. Anything else rings, also over one that nobody dismissed
+    const shown = await self.registration.getNotifications({ tag }).catch(() => []);
+    const echo = tag.startsWith('trip-') && shown.some((n) => n.title === title && at - ((n.data && n.data.at) || 0) < ECHO_MS);
+    await self.registration.showNotification(title, {
+        body,
+        icon: '/icon-192.png',
+        badge: '/badge-96.png',
+        tag,
+        renotify: !echo,
+        vibrate: [200, 100, 200, 100, 400],
+        data: { url, at },
+    });
+}
 
 /** Back to TransMi where it was left; opened again only when it's closed. */
 self.addEventListener('notificationclick', (event) => {

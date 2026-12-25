@@ -46,7 +46,7 @@ export interface AlertUpdate {
     ended?: boolean;
 }
 
-/** Same tag for the same alert, on the phone and from the server: the second one replaces the first silently. */
+/** Same tag for the same alert, on the phone and from the server: the second one replaces the first (see lib/notify.ts). */
 export const alertTag = (kind: 'alarm' | 'alight' | 'hint', leg: number) => `trip-${kind}-${leg}`;
 
 const round5 = (n: number) => Math.round(n * 1e5) / 1e5;
