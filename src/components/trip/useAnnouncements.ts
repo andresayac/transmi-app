@@ -2,10 +2,11 @@
 
 import { useEffect, useRef } from 'react';
 import { stopLabel } from '@/components/plan/utils';
+import { notify } from '@/lib/notify';
 import { prefetchSpeech } from '@/lib/speech';
 import { alertTag } from '@/lib/tripAlerts';
 import { type ActiveTrip, useAppStore } from '@/stores/app';
-import { chime, notify, speak, vibrate } from './alerts';
+import { chime, speak, vibrate } from './alerts';
 import { speakableCode } from './tracking';
 import type { useLockAlerts } from './useLockAlerts';
 import type { TripProgress } from './useTripProgress';

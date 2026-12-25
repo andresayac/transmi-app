@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/MCP-Claude_·_ChatGPT_·_Gemini-D97757" alt="MCP" />
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss" alt="Tailwind" />
-  <img src="https://img.shields.io/badge/pruebas-311_con_Vitest-6E9F18?logo=vitest" alt="311 pruebas con Vitest" />
+  <img src="https://img.shields.io/badge/pruebas-317_con_Vitest-6E9F18?logo=vitest" alt="317 pruebas con Vitest" />
 </p>
 
 <p align="center">
@@ -189,7 +189,7 @@ flowchart LR
 
 ### ⭐ Guardados (`/favoritos`) y ⚙️ Ajustes (`/ajustes`)
 - Casa, Trabajo y lugares propios, que puedes editar y ordenar; rutas guardadas; estadísticas de **tu movilidad** (viajes, horas, km, CO₂ evitado estimado)
-- Tema, tamaño de letra, contraste, luz del mapa, alarma, **voz** (Ava, Emma, Andrew o Brian, con muestra), ahorro de datos, contacto de confianza y avisos con la app cerrada
+- Tema, tamaño de letra, contraste, luz del mapa, alarma, **voz** (Ava, Emma, Andrew o Brian, con muestra), ahorro de datos, contacto de confianza y avisos con la app cerrada, con uno **de prueba** para saber si suenan en tu teléfono
 - **Pasar tus datos a otro teléfono** (`/pasar`) con un código QR o de 12 letras y números, sin crear una cuenta, y **borrar todo** lo que TransMi guarda en este
 
 ### 🎨 Diseño
@@ -276,8 +276,8 @@ La pantalla **`/conectar`** (enlazada desde Ajustes y el asistente) explica los 
 
 ## 🧪 Cómo se construyó y se probó
 
-- **311 pruebas con Vitest** en 46 archivos sobre la lógica que no se ve: horas reales de salida y llegada, minutos según el tráfico, "llegar a las…", último bus, servicio después de la medianoche, rutina, saldo y viajes que alcanzan, festivos, ahorro de datos, datos en vivo vencidos, dirección de los buses, geometría, enlaces compartidos, viajes olvidados, avisos push, avisos de bus, los datos abiertos oficiales, desvíos, límites por persona, qué tan llenos vienen los buses, cuándo conviene la bici, el paso de tus datos a otro teléfono, el contacto de confianza, instalación según el teléfono, fallos de conexión, el servidor MCP y el alcance del asistente (`pnpm test`).
-- **35 pruebas de punta a punta con Playwright**, cada una en teléfono y en computador, sobre la app compilada: planear un viaje, también con hora de llegada o de noche, recorrerlo parada por parada con avisos y transbordo, reconocer el bus, compartirlo, recargar a mitad de camino, pedir y quitar un aviso de bus, buscar y comparar rutas, ir de una troncal a su estación y a sus rutas, editar los lugares guardados, pasar los datos a otro teléfono y borrarlos, ver una ruta sin señal, dejarle listo el mensaje al contacto de confianza, confirmar lo que propone el asistente, y lo que se ve cuando algo falla (`pnpm test:e2e`). Las respuestas de TransMilenio son fijas, así que no dependen de los servicios en vivo.
+- **317 pruebas con Vitest** en 47 archivos sobre la lógica que no se ve: horas reales de salida y llegada, minutos según el tráfico, "llegar a las…", último bus, servicio después de la medianoche, rutina, saldo y viajes que alcanzan, festivos, ahorro de datos, datos en vivo vencidos, dirección de los buses, geometría, enlaces compartidos, viajes olvidados, avisos push, avisos de bus, los datos abiertos oficiales, desvíos, límites por persona, qué tan llenos vienen los buses, cuándo conviene la bici, el paso de tus datos a otro teléfono, el contacto de confianza, instalación según el teléfono, fallos de conexión, el servidor MCP y el alcance del asistente (`pnpm test`).
+- **36 pruebas de punta a punta con Playwright**, cada una en teléfono y en computador, sobre la app compilada: planear un viaje, también con hora de llegada o de noche, recorrerlo parada por parada con avisos y transbordo, reconocer el bus, compartirlo, recargar a mitad de camino, pedir y quitar un aviso de bus, buscar y comparar rutas, ir de una troncal a su estación y a sus rutas, editar los lugares guardados, pasar los datos a otro teléfono y borrarlos, ver una ruta sin señal, dejarle listo el mensaje al contacto de confianza, confirmar lo que propone el asistente, y lo que se ve cuando algo falla (`pnpm test:e2e`). Las respuestas de TransMilenio son fijas, así que no dependen de los servicios en vivo.
 - **Revisión automática en GitHub Actions** en cada cambio: estilo, tipos, pruebas, compilación e imagen de Docker.
 - **Modo simulación** (`/viaje?demo=1`) para recorrer un viaje completo sin moverse, con avisos y voz.
 - **`GET /api/asistente?probar=1`** verifica la conexión con el proveedor de IA y que el modelo sepa llamar herramientas.
